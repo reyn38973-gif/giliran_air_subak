@@ -32,8 +32,9 @@ class PelanggaranAir {
       nominalDenda: map['nominal_denda'] as int,
       jenisPelanggaran: map['jenis_pelanggaran'] as String,
       tanggalPelanggaran: DateTime.parse(map['tanggal_pelanggaran'] as String),
-      statusBayar:
-          StatusBayar.fromKode(map['status_bayar'] as String? ?? 'belum_lunas'),
+      statusBayar: StatusBayar.fromKode(
+        map['status_bayar'] as String? ?? 'belum_lunas',
+      ),
       catatan: map['catatan'] as String?,
     );
   }
@@ -46,8 +47,10 @@ class PelanggaranAir {
       'pelanggaran_ke': pelanggaranKe,
       'nominal_denda': nominalDenda,
       'jenis_pelanggaran': jenisPelanggaran,
-      'tanggal_pelanggaran':
-          tanggalPelanggaran.toIso8601String().split('T').first,
+      'tanggal_pelanggaran': tanggalPelanggaran
+          .toIso8601String()
+          .split('T')
+          .first,
       'status_bayar': statusBayar.kode,
       'catatan': catatan,
     };

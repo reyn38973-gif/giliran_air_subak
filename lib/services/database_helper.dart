@@ -120,10 +120,11 @@ class DatabaseHelper implements SubakRepository {
     final DateTime now = DateTime.now();
     await db.insert('musim_tanam', {
       'nama_musim': 'MT I ${now.year} (Rendeng)',
-      'tanggal_mulai': DateTime(now.year, now.month, 1)
-          .toIso8601String()
-          .split('T')
-          .first,
+      'tanggal_mulai': DateTime(
+        now.year,
+        now.month,
+        1,
+      ).toIso8601String().split('T').first,
       'is_aktif': 1,
       'catatan': 'Musim tanam awal otomatis',
     });

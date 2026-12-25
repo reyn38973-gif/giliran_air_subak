@@ -11,7 +11,7 @@ import '../services/subak_repository.dart';
 
 class SubakProvider extends ChangeNotifier {
   SubakProvider({SubakRepository? repository})
-      : _repository = repository ?? DatabaseHelper.instance;
+    : _repository = repository ?? DatabaseHelper.instance;
 
   final SubakRepository _repository;
 
@@ -281,8 +281,9 @@ class SubakProvider extends ChangeNotifier {
     final int? musimId = _musimAktif?.id;
     if (musimId == null) return 0;
 
-    final Set<int> petakSudahDitagih =
-        _daftarTagihan.map((t) => t.petakId).toSet();
+    final Set<int> petakSudahDitagih = _daftarTagihan
+        .map((t) => t.petakId)
+        .toSet();
 
     int jumlahBaru = 0;
     try {

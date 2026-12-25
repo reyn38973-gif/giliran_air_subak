@@ -46,8 +46,9 @@ class TagihanIuran {
       luasAre: (map['luas_are'] as num).toDouble(),
       nominalIuran: map['nominal_iuran'] as int,
       tanggalJatuhTempo: DateTime.parse(map['tanggal_jatuh_tempo'] as String),
-      statusBayar:
-          StatusBayar.fromKode(map['status_bayar'] as String? ?? 'belum_lunas'),
+      statusBayar: StatusBayar.fromKode(
+        map['status_bayar'] as String? ?? 'belum_lunas',
+      ),
       tanggalBayar: map['tanggal_bayar'] != null
           ? DateTime.parse(map['tanggal_bayar'] as String)
           : null,
@@ -62,7 +63,10 @@ class TagihanIuran {
       'petak_id': petakId,
       'luas_are': luasAre,
       'nominal_iuran': nominalIuran,
-      'tanggal_jatuh_tempo': tanggalJatuhTempo.toIso8601String().split('T').first,
+      'tanggal_jatuh_tempo': tanggalJatuhTempo
+          .toIso8601String()
+          .split('T')
+          .first,
       'status_bayar': statusBayar.kode,
       'tanggal_bayar': tanggalBayar?.toIso8601String(),
       'catatan': catatan,
