@@ -4,6 +4,19 @@ import '../models/pelanggaran_air.dart';
 import '../models/petak_sawah.dart';
 import '../models/tagihan_iuran.dart';
 
+/// Exception khusus ketika nomor urut giliran (`urutan_giliran`) sudah dipakai
+/// oleh petak sawah lain.
+class DuplicateUrutanException implements Exception {
+  const DuplicateUrutanException(this.urutanGiliran);
+
+  final int urutanGiliran;
+
+  String get message => 'Nomor urut $urutanGiliran sudah digunakan petak lain';
+
+  @override
+  String toString() => message;
+}
+
 /// Kontrak penyimpanan data agar [SubakProvider] terpisah dari implementasi
 /// SQLite langsung (memudahkan pengujian widget tanpa plugin native).
 abstract class SubakRepository {

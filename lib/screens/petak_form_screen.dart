@@ -4,6 +4,7 @@ import 'package:provider/provider.dart';
 import '../models/petak_sawah.dart';
 import '../providers/subak_provider.dart';
 import '../services/subak_logic.dart';
+import '../services/subak_repository.dart';
 import '../widgets/formatters.dart';
 
 class PetakFormScreen extends StatefulWidget {
@@ -34,8 +35,9 @@ class _PetakFormScreenState extends State<PetakFormScreen> {
   void initState() {
     super.initState();
     final PetakSawah? p = widget.petak;
-    final int defaultUrutan =
-        context.read<SubakProvider>().daftarPetak.length + 1;
+    final int defaultUrutan = context
+        .read<SubakProvider>()
+        .saranUrutanGiliranBerikutnya();
 
     _namaPetaniController = TextEditingController(text: p?.namaPetani ?? '');
     _namaPetakController = TextEditingController(text: p?.namaPetak ?? '');
@@ -191,6 +193,15 @@ class _PetakFormScreenState extends State<PetakFormScreen> {
                         if (urutan == null || urutan < 1) {
                           return 'Urutan minimal 1';
                         }
+                        final bool duplikat = context
+                            .read<SubakProvider>()
+                            .isUrutanGiliranDipakai(
+                              urutan,
+                              abaikanPetakId: widget.petak?.id,
+                            );
+                        if (duplikat) {
+                          return 'Nomor urut $urutan sudah digunakan petak lain';
+                        }
                         return null;
                       },
                     ),
@@ -319,6 +330,11 @@ class _PetakFormScreenState extends State<PetakFormScreen> {
           ),
         );
         Navigator.pop(context);
+      }
+    } on DuplicateUrutanException catch (e) {
+      if (mounted) {
+        ScaffoldMessenger.of(context)
+            .showSnackBar(SnackBar(content: Text(e.message)));
       }
     } catch (e) {
       if (mounted) {

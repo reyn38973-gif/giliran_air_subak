@@ -15,7 +15,7 @@ class DatabaseHelper implements SubakRepository {
   static final DatabaseHelper instance = DatabaseHelper._internal();
 
   static const String _dbName = 'giliran_air_subak.db';
-  static const int _dbVersion = 1;
+  static const int _dbVersion = 2;
 
   Database? _database;
 
@@ -36,7 +36,44 @@ class DatabaseHelper implements SubakRepository {
         await db.execute('PRAGMA foreign_keys = ON');
       },
       onCreate: _onCreate,
+      onUpgrade: _onUpgrade,
     );
+  }
+
+  Future<void> _onUpgrade(Database db, int oldVersion, int newVersion) async {
+    if (oldVersion < 2) {
+      // Rapikan urutan duplikat yang mungkin terlanjur tersimpan di v1
+      // sebelum memasang UNIQUE index pada kolom urutan_giliran.
+      final List<Map<String, dynamic>> rows = await db.query(
+        'petak_sawah',
+        columns: ['id', 'urutan_giliran'],
+        orderBy: 'urutan_giliran ASC, id ASC',
+      );
+      final Set<int> dipakai = <int>{};
+      int maxUrutan = 0;
+      for (final Map<String, dynamic> row in rows) {
+        final int urutan = row['urutan_giliran'] as int;
+        if (urutan > maxUrutan) maxUrutan = urutan;
+      }
+      for (final Map<String, dynamic> row in rows) {
+        final int id = row['id'] as int;
+        final int urutan = row['urutan_giliran'] as int;
+        if (!dipakai.add(urutan)) {
+          maxUrutan++;
+          await db.update(
+            'petak_sawah',
+            {'urutan_giliran': maxUrutan},
+            where: 'id = ?',
+            whereArgs: [id],
+          );
+          dipakai.add(maxUrutan);
+        }
+      }
+      await db.execute('''
+        CREATE UNIQUE INDEX IF NOT EXISTS idx_petak_sawah_urutan_unique
+        ON petak_sawah(urutan_giliran)
+      ''');
+    }
   }
 
   Future<void> _onCreate(Database db, int version) async {
@@ -58,7 +95,7 @@ class DatabaseHelper implements SubakRepository {
         nama_petak TEXT NOT NULL,
         blok_tempek TEXT NOT NULL,
         luas_are REAL NOT NULL CHECK(luas_are > 0),
-        urutan_giliran INTEGER NOT NULL CHECK(urutan_giliran >= 1),
+        urutan_giliran INTEGER NOT NULL UNIQUE CHECK(urutan_giliran >= 1),
         is_aktif INTEGER NOT NULL DEFAULT 1,
         catatan TEXT,
         created_at TEXT NOT NULL,
@@ -188,18 +225,32 @@ class DatabaseHelper implements SubakRepository {
   @override
   Future<int> insertPetak(PetakSawah petak) async {
     final Database db = await database;
-    return db.insert('petak_sawah', petak.toMap());
+    try {
+      return await db.insert('petak_sawah', petak.toMap());
+    } on DatabaseException catch (e) {
+      if (e.isUniqueConstraintError()) {
+        throw DuplicateUrutanException(petak.urutanGiliran);
+      }
+      rethrow;
+    }
   }
 
   @override
   Future<int> updatePetak(PetakSawah petak) async {
     final Database db = await database;
-    return db.update(
-      'petak_sawah',
-      petak.toMap(),
-      where: 'id = ?',
-      whereArgs: [petak.id],
-    );
+    try {
+      return await db.update(
+        'petak_sawah',
+        petak.toMap(),
+        where: 'id = ?',
+        whereArgs: [petak.id],
+      );
+    } on DatabaseException catch (e) {
+      if (e.isUniqueConstraintError()) {
+        throw DuplicateUrutanException(petak.urutanGiliran);
+      }
+      rethrow;
+    }
   }
 
   @override

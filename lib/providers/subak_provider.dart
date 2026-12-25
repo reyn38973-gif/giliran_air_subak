@@ -173,11 +173,38 @@ class SubakProvider extends ChangeNotifier {
 
   // ==================== PETAK SAWAH ====================
 
+  /// Mengecek apakah [urutan] sudah dipakai petak lain.
+  /// Saat mode edit, isi [abaikanPetakId] dengan ID petak yang sedang diedit.
+  bool isUrutanGiliranDipakai(int urutan, {int? abaikanPetakId}) {
+    return _daftarPetak.any(
+      (PetakSawah p) =>
+          p.urutanGiliran == urutan &&
+          (abaikanPetakId == null || p.id != abaikanPetakId),
+    );
+  }
+
+  /// Menghasilkan saran nomor urut berikutnya yang belum dipakai.
+  int saranUrutanGiliranBerikutnya() {
+    if (_daftarPetak.isEmpty) return 1;
+    int maxUrutan = 0;
+    for (final PetakSawah p in _daftarPetak) {
+      if (p.urutanGiliran > maxUrutan) {
+        maxUrutan = p.urutanGiliran;
+      }
+    }
+    return maxUrutan + 1;
+  }
+
   Future<void> tambahPetak(PetakSawah petak) async {
+    if (isUrutanGiliranDipakai(petak.urutanGiliran)) {
+      throw DuplicateUrutanException(petak.urutanGiliran);
+    }
     try {
       _errorMessage = null;
       await _repository.insertPetak(petak);
       await loadAllData();
+    } on DuplicateUrutanException {
+      rethrow;
     } catch (e) {
       _errorMessage = 'Gagal menambah petak sawah: $e';
       notifyListeners();
@@ -186,10 +213,15 @@ class SubakProvider extends ChangeNotifier {
   }
 
   Future<void> ubahPetak(PetakSawah petak) async {
+    if (isUrutanGiliranDipakai(petak.urutanGiliran, abaikanPetakId: petak.id)) {
+      throw DuplicateUrutanException(petak.urutanGiliran);
+    }
     try {
       _errorMessage = null;
       await _repository.updatePetak(petak);
       await loadAllData();
+    } on DuplicateUrutanException {
+      rethrow;
     } catch (e) {
       _errorMessage = 'Gagal mengubah petak sawah: $e';
       notifyListeners();

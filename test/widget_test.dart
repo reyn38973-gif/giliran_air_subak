@@ -6,6 +6,7 @@ import 'package:giliran_air_subak/models/musim_tanam.dart';
 import 'package:giliran_air_subak/models/pelanggaran_air.dart';
 import 'package:giliran_air_subak/models/petak_sawah.dart';
 import 'package:giliran_air_subak/models/tagihan_iuran.dart';
+import 'package:giliran_air_subak/providers/subak_provider.dart';
 import 'package:giliran_air_subak/services/subak_repository.dart';
 
 class InMemorySubakRepository implements SubakRepository {
@@ -49,6 +50,12 @@ class InMemorySubakRepository implements SubakRepository {
 
   @override
   Future<int> insertPetak(PetakSawah petak) async {
+    final bool duplikat = _petak.any(
+      (p) => p.urutanGiliran == petak.urutanGiliran,
+    );
+    if (duplikat) {
+      throw DuplicateUrutanException(petak.urutanGiliran);
+    }
     final int id = _nextId++;
     _petak.add(petak.copyWith(id: id));
     return id;
@@ -56,6 +63,12 @@ class InMemorySubakRepository implements SubakRepository {
 
   @override
   Future<int> updatePetak(PetakSawah petak) async {
+    final bool duplikat = _petak.any(
+      (p) => p.urutanGiliran == petak.urutanGiliran && p.id != petak.id,
+    );
+    if (duplikat) {
+      throw DuplicateUrutanException(petak.urutanGiliran);
+    }
     final int idx = _petak.indexWhere((p) => p.id == petak.id);
     if (idx >= 0) _petak[idx] = petak;
     return 1;
@@ -200,5 +213,159 @@ void main() {
     expect(find.text('Petak Tengah 1'), findsOneWidget);
     expect(find.textContaining('35 are'), findsOneWidget);
     expect(find.textContaining('52.500'), findsOneWidget);
+  });
+
+  testWidgets(
+    'Form Petak menolak urutan_giliran duplikat dan mengizinkan edit urutan sendiri',
+    (WidgetTester tester) async {
+      final InMemorySubakRepository repo = InMemorySubakRepository();
+      final DateTime now = DateTime(2026, 5, 1);
+      await repo.insertPetak(
+        PetakSawah(
+          namaPetani: 'I Made Adi',
+          namaPetak: 'Petak Hulu 1',
+          blokTempek: 'Tempek Hulu',
+          luasAre: 40,
+          urutanGiliran: 1,
+          createdAt: now,
+          updatedAt: now,
+        ),
+      );
+
+      await tester.pumpWidget(GiliranAirSubakApp(repository: repo));
+      await tester.pumpAndSettle();
+
+      // Pindah ke tab Petak
+      await tester.tap(find.text('Petak'));
+      await tester.pumpAndSettle();
+      expect(find.text('Petak Hulu 1'), findsOneWidget);
+
+      // Buka form Tambah Petak -> masukkan urutan duplikat "1"
+      await tester.tap(find.byKey(const Key('fab_tambah_petak')));
+      await tester.pumpAndSettle();
+
+      await tester.enterText(
+        find.byKey(const Key('field_nama_petani')),
+        'Ni Luh Sari',
+      );
+      await tester.enterText(
+        find.byKey(const Key('field_nama_petak')),
+        'Petak Duplikat',
+      );
+      await tester.enterText(
+        find.byKey(const Key('field_blok_tempek')),
+        'Tempek Tengah',
+      );
+      await tester.enterText(find.byKey(const Key('field_luas_are')), '25');
+      await tester.enterText(
+        find.byKey(const Key('field_urutan_giliran')),
+        '1',
+      );
+      await tester.pumpAndSettle();
+
+      await tester.ensureVisible(find.byKey(const Key('btn_simpan_petak')));
+      await tester.tap(find.byKey(const Key('btn_simpan_petak')));
+      await tester.pumpAndSettle();
+
+      // Verifikasi ditolak dengan pesan error bahasa Indonesia
+      expect(
+        find.text('Nomor urut 1 sudah digunakan petak lain'),
+        findsOneWidget,
+      );
+      expect((await repo.getAllPetak()).length, 1);
+
+      // Ubah ke urutan unik "2" -> berhasil tersimpan
+      await tester.enterText(
+        find.byKey(const Key('field_urutan_giliran')),
+        '2',
+      );
+      await tester.ensureVisible(find.byKey(const Key('btn_simpan_petak')));
+      await tester.tap(find.byKey(const Key('btn_simpan_petak')));
+      await tester.pumpAndSettle();
+
+      expect(find.text('Petak Duplikat'), findsOneWidget);
+      expect((await repo.getAllPetak()).length, 2);
+
+      // Tunggu SnackBar selesai agar tidak menutupi tombol di layar edit
+      await tester.pump(const Duration(seconds: 5));
+      await tester.pumpAndSettle();
+
+      // Edit Petak Hulu 1 dengan tetap mempertahankan urutan "1" -> berhasil
+      await tester.tap(find.text('Petak Hulu 1'));
+      await tester.pumpAndSettle();
+      await tester.enterText(
+        find.byKey(const Key('field_nama_petak')),
+        'Petak Hulu 1 Revisi',
+      );
+      await tester.pumpAndSettle();
+      await tester.ensureVisible(find.byKey(const Key('btn_simpan_petak')));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const Key('btn_simpan_petak')));
+      await tester.pumpAndSettle();
+
+      expect(find.text('Petak Hulu 1 Revisi'), findsOneWidget);
+    },
+  );
+
+  test('SubakProvider menolak tambah/ubah urutan_giliran duplikat dan mengizinkan self-edit', () async {
+    final InMemorySubakRepository repo = InMemorySubakRepository();
+    final SubakProvider provider = SubakProvider(repository: repo);
+    await provider.loadAllData();
+
+    final DateTime now = DateTime(2026, 5, 1);
+    await provider.tambahPetak(
+      PetakSawah(
+        namaPetani: 'Petani A',
+        namaPetak: 'Petak A',
+        blokTempek: 'Hulu',
+        luasAre: 40,
+        urutanGiliran: 1,
+        createdAt: now,
+        updatedAt: now,
+      ),
+    );
+    await provider.tambahPetak(
+      PetakSawah(
+        namaPetani: 'Petani B',
+        namaPetak: 'Petak B',
+        blokTempek: 'Tengah',
+        luasAre: 35,
+        urutanGiliran: 2,
+        createdAt: now,
+        updatedAt: now,
+      ),
+    );
+
+    // Tambah petak dengan urutan 1 harus ditolak
+    await expectLater(
+      () => provider.tambahPetak(
+        PetakSawah(
+          namaPetani: 'Petani C',
+          namaPetak: 'Petak C',
+          blokTempek: 'Hilir',
+          luasAre: 25,
+          urutanGiliran: 1,
+          createdAt: now,
+          updatedAt: now,
+        ),
+      ),
+      throwsA(isA<DuplicateUrutanException>()),
+    );
+
+    // Ubah Petak B (id berbeda) memakai urutan 1 milik Petak A harus ditolak
+    final PetakSawah petakB = provider.daftarPetak.firstWhere(
+      (p) => p.namaPetak == 'Petak B',
+    );
+    await expectLater(
+      () => provider.ubahPetak(petakB.copyWith(urutanGiliran: 1)),
+      throwsA(isA<DuplicateUrutanException>()),
+    );
+
+    // Ubah Petak B mempertahankan urutan 2 miliknya sendiri harus diizinkan
+    await provider.ubahPetak(petakB.copyWith(namaPetak: 'Petak B Baru'));
+    expect(
+      provider.daftarPetak.any((p) => p.namaPetak == 'Petak B Baru'),
+      isTrue,
+    );
   });
 }

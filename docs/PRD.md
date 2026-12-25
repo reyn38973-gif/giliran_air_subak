@@ -143,7 +143,7 @@ class SubakLogic {
 | `nama_petak` | `TEXT` | `NOT NULL` | Nama/kode petak sawah |
 | `blok_tempek` | `TEXT` | `NOT NULL` | Wilayah saluran (*tempek*) |
 | `luas_are` | `REAL` | `NOT NULL CHECK(luas_are > 0)` | Luas sawah (are) |
-| `urutan_giliran` | `INTEGER` | `NOT NULL CHECK(urutan_giliran >= 1)` | Urutan hulu ke hilir |
+| `urutan_giliran` | `INTEGER` | `NOT NULL UNIQUE CHECK(urutan_giliran >= 1)` | Urutan hulu ke hilir (unik per petak) |
 | `is_aktif` | `INTEGER` | `NOT NULL DEFAULT 1` | `1` = aktif, `0` = nonaktif |
 | `catatan` | `TEXT` | `NULL` | Catatan pintu air |
 | `created_at` | `TEXT` | `NOT NULL` | Timestamp ISO-8601 |
