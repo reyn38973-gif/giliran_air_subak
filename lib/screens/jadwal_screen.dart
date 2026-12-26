@@ -6,7 +6,9 @@ import '../models/petak_sawah.dart';
 import '../providers/subak_provider.dart';
 import '../services/subak_logic.dart';
 import '../services/subak_repository.dart';
+import '../theme/subak_theme.dart';
 import '../widgets/formatters.dart';
+import '../widgets/organic_components.dart';
 import '../widgets/state_views.dart';
 
 class JadwalScreen extends StatefulWidget {
@@ -23,158 +25,213 @@ class _JadwalScreenState extends State<JadwalScreen> {
   Widget build(BuildContext context) {
     final SubakProvider provider = context.watch<SubakProvider>();
     final List<JadwalGiliran> daftarJadwal = provider.daftarJadwal;
-    final ColorScheme scheme = Theme.of(context).colorScheme;
 
     return Scaffold(
-      appBar: AppBar(
-        title: const Text('Jadwal Giliran 72 Jam'),
-        actions: [
-          if (daftarJadwal.isNotEmpty)
-            IconButton(
-              tooltip: 'Reset jadwal siklus',
-              onPressed: _sedangMemproses
-                  ? null
-                  : () => _konfirmasiReset(context),
-              icon: const Icon(Icons.delete_sweep_outlined),
-            ),
-        ],
-      ),
-      floatingActionButton: FloatingActionButton.extended(
-        key: const Key('btn_generate_jadwal'),
-        heroTag: 'fab_jadwal',
-        onPressed: _sedangMemproses
-            ? null
-            : () => _mulaiGenerateJadwal(context),
-        icon: _sedangMemproses
-            ? const SizedBox(
-                width: 18,
-                height: 18,
-                child: CircularProgressIndicator(strokeWidth: 2),
-              )
-            : const Icon(Icons.auto_fix_high),
-        label: Text(
-          daftarJadwal.isEmpty ? 'Buat Siklus 72 Jam' : 'Generate Ulang',
-        ),
-      ),
-      body: Builder(
-        builder: (BuildContext context) {
-          if (provider.isLoading) {
-            return const LoadingView();
-          }
-          if (provider.errorMessage != null) {
-            return ErrorStateView(
-              pesan: provider.errorMessage!,
-              onCobaLagi: () => provider.loadAllData(),
-            );
-          }
-          if (daftarJadwal.isEmpty) {
-            return EmptyStateView(
-              icon: Icons.schedule_outlined,
-              judul: 'Belum Ada Jadwal Siklus 72 Jam',
-              deskripsi:
-                  'Jadwal otomatis membagi ${SubakLogic.durasiSiklusJam} jam '
-                  'secara proporsional (pembulatan '
-                  '${SubakLogic.intervalPembulatanMenit} menit) untuk seluruh '
-                  'petak aktif dari hulu ke hilir.',
-              labelAksi: 'Buat Siklus 72 Jam',
-              onAksi: _sedangMemproses
-                  ? null
-                  : () => _mulaiGenerateJadwal(context),
-            );
-          }
-
-          final int jumlahSelesai = daftarJadwal
-              .where((j) => j.status == StatusGiliran.selesai)
-              .length;
-          final double progres = jumlahSelesai / daftarJadwal.length;
-          final DateTime awal = daftarJadwal.first.waktuMulai;
-          final DateTime akhir = daftarJadwal.last.waktuSelesai;
-          final int totalMenit = daftarJadwal.fold<int>(
-            0,
-            (sum, item) => sum + item.durasiMenit,
-          );
-
-          return Column(
-            children: [
-              Padding(
-                padding: const EdgeInsets.fromLTRB(16, 12, 16, 8),
-                child: Card(
-                  elevation: 0,
-                  color: scheme.primaryContainer.withValues(alpha: 0.6),
-                  shape: RoundedRectangleBorder(
-                    borderRadius: BorderRadius.circular(14),
+      body: SafeArea(
+        child: Builder(
+          builder: (BuildContext context) {
+            if (provider.isLoading) {
+              return const LoadingView();
+            }
+            if (provider.errorMessage != null) {
+              return ErrorStateView(
+                pesan: provider.errorMessage!,
+                onCobaLagi: () => provider.loadAllData(),
+              );
+            }
+            if (daftarJadwal.isEmpty) {
+              return Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  const Padding(
+                    padding: EdgeInsets.fromLTRB(20, 14, 20, 0),
+                    child: EditorialHeader(
+                      subjudulAtas: 'Siklus 72 Jam',
+                      judulUtama: 'Jadwal Air',
+                    ),
                   ),
-                  child: Padding(
-                    padding: const EdgeInsets.all(14),
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Row(
-                          children: [
-                            Expanded(
-                              child: Text(
-                                daftarJadwal.first.kodeSiklus,
-                                maxLines: 1,
-                                overflow: TextOverflow.ellipsis,
-                                style: Theme.of(context).textTheme.labelLarge
-                                    ?.copyWith(fontWeight: FontWeight.bold),
-                              ),
-                            ),
-                            const SizedBox(width: 8),
-                            Text(
-                              'Total ${SubakLogic.formatDurasi(totalMenit)}',
-                              style: Theme.of(context).textTheme.labelLarge
-                                  ?.copyWith(color: scheme.primary),
-                            ),
-                          ],
-                        ),
-                        const SizedBox(height: 4),
-                        Text(
-                          '${SubakFormatters.tanggalJam(awal)} – '
-                          '${SubakFormatters.tanggalJam(akhir)}',
-                          style: Theme.of(context).textTheme.bodySmall,
-                        ),
-                        const SizedBox(height: 10),
-                        LinearProgressIndicator(
-                          value: progres,
-                          borderRadius: BorderRadius.circular(8),
-                        ),
-                        const SizedBox(height: 6),
-                        Text(
-                          '$jumlahSelesai dari ${daftarJadwal.length} slot selesai '
-                          '(${provider.musimAktif?.namaMusim ?? '-'})',
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: Theme.of(context).textTheme.bodySmall,
-                        ),
-                      ],
+                  Expanded(
+                    child: EmptyStateView(
+                      icon: Icons.schedule_outlined,
+                      judul: 'Belum Ada Jadwal Siklus 72 Jam',
+                      deskripsi:
+                          'Jadwal otomatis membagi ${SubakLogic.durasiSiklusJam} jam '
+                          'secara proporsional (pembulatan '
+                          '${SubakLogic.intervalPembulatanMenit} menit) untuk seluruh '
+                          'petak aktif dari hulu ke hilir.',
+                      labelAksi: 'Buat Siklus 72 Jam',
+                      onAksi: _sedangMemproses
+                          ? null
+                          : () => _mulaiGenerateJadwal(context),
+                    ),
+                  ),
+                ],
+              );
+            }
+
+            final int jumlahSelesai = daftarJadwal
+                .where((j) => j.status == StatusGiliran.selesai)
+                .length;
+            final double progres = jumlahSelesai / daftarJadwal.length;
+            final DateTime awal = daftarJadwal.first.waktuMulai;
+            final DateTime akhir = daftarJadwal.last.waktuSelesai;
+            final int totalMenit = daftarJadwal.fold<int>(
+              0,
+              (sum, item) => sum + item.durasiMenit,
+            );
+
+            return ListView(
+              padding: const EdgeInsets.fromLTRB(20, 14, 20, 28),
+              children: [
+                EditorialHeader(
+                  subjudulAtas: 'Siklus ${SubakLogic.durasiSiklusJam} Jam',
+                  judulUtama: 'Jadwal Air',
+                  trailing: Material(
+                    color: SubakColors.dangerBg,
+                    shape: const CircleBorder(),
+                    clipBehavior: Clip.antiAlias,
+                    child: IconButton(
+                      tooltip: 'Reset jadwal siklus',
+                      onPressed: _sedangMemproses
+                          ? null
+                          : () => _konfirmasiReset(context),
+                      icon: const Icon(
+                        Icons.delete_sweep_outlined,
+                        color: SubakColors.dangerText,
+                      ),
                     ),
                   ),
                 ),
-              ),
-              Expanded(
-                child: ListView.separated(
-                  padding: const EdgeInsets.fromLTRB(16, 4, 16, 96),
-                  itemCount: daftarJadwal.length,
-                  separatorBuilder: (_, _) => const SizedBox(height: 10),
-                  itemBuilder: (BuildContext context, int index) {
-                    final JadwalGiliran slot = daftarJadwal[index];
-                    final PetakSawah? petak = provider.cariPetakById(
-                      slot.petakId,
-                    );
-                    return _SlotJadwalCard(
+                const SizedBox(height: 16),
+
+                // Kartu Ringkasan Siklus 72 Jam (gaya kartu navigasi pada referensi)
+                Container(
+                  padding: const EdgeInsets.all(18),
+                  decoration: BoxDecoration(
+                    color: SubakColors.surface,
+                    borderRadius: BorderRadius.circular(24),
+                  ),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Row(
+                        children: [
+                          Container(
+                            width: 44,
+                            height: 44,
+                            decoration: const BoxDecoration(
+                              color: SubakColors.softSage,
+                              shape: BoxShape.circle,
+                            ),
+                            child: const Icon(
+                              Icons.water_drop_outlined,
+                              color: SubakColors.forest,
+                            ),
+                          ),
+                          const SizedBox(width: 12),
+                          Expanded(
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Text(
+                                  daftarJadwal.first.kodeSiklus,
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: const TextStyle(
+                                    fontSize: 15,
+                                    fontWeight: FontWeight.w700,
+                                    color: SubakColors.textPrimary,
+                                  ),
+                                ),
+                                const SizedBox(height: 2),
+                                Text(
+                                  '${SubakFormatters.tanggalJam(awal)} – '
+                                  '${SubakFormatters.tanggalJam(akhir)}',
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: const TextStyle(
+                                    fontSize: 12,
+                                    color: SubakColors.textSecondary,
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ),
+                        ],
+                      ),
+                      const SizedBox(height: 16),
+                      Row(
+                        children: [
+                          Expanded(
+                            child: _MetricKolom(
+                              label: 'Total Durasi',
+                              nilai: SubakLogic.formatDurasi(totalMenit),
+                            ),
+                          ),
+                          Expanded(
+                            child: _MetricKolom(
+                              label: 'Slot Selesai',
+                              nilai: '$jumlahSelesai / ${daftarJadwal.length}',
+                            ),
+                          ),
+                          Expanded(
+                            child: _MetricKolom(
+                              label: 'Musim',
+                              nilai: provider.musimAktif?.namaMusim ?? '-',
+                            ),
+                          ),
+                        ],
+                      ),
+                      const SizedBox(height: 16),
+                      SubakProgressBar(
+                        label: 'Progres Pengairan',
+                        persenText: '${(progres * 100).round()}% Selesai',
+                        value: progres,
+                      ),
+                      const SizedBox(height: 16),
+                      SubakPillButton(
+                        key: const Key('btn_generate_jadwal'),
+                        label: 'Atur Ulang Siklus 72 Jam',
+                        icon: Icons.auto_fix_high_rounded,
+                        isLoading: _sedangMemproses,
+                        onPressed: _sedangMemproses
+                            ? null
+                            : () => _mulaiGenerateJadwal(context),
+                      ),
+                    ],
+                  ),
+                ),
+                const SizedBox(height: 18),
+
+                const Text(
+                  'Urutan Hulu ke Hilir',
+                  style: TextStyle(
+                    fontSize: 16,
+                    fontWeight: FontWeight.w700,
+                    color: SubakColors.textPrimary,
+                  ),
+                ),
+                const SizedBox(height: 10),
+
+                ...daftarJadwal.map((JadwalGiliran slot) {
+                  final PetakSawah? petak = provider.cariPetakById(
+                    slot.petakId,
+                  );
+                  return Padding(
+                    padding: const EdgeInsets.only(bottom: 12),
+                    child: _SlotJadwalCard(
                       slot: slot,
                       petak: petak,
                       enabled: !_sedangMemproses,
                       onUbahStatus: (StatusGiliran statusBaru) =>
                           _ubahStatusSlot(context, slot, statusBaru),
-                    );
-                  },
-                ),
-              ),
-            ],
-          );
-        },
+                    ),
+                  );
+                }),
+              ],
+            );
+          },
+        ),
       ),
     );
   }
@@ -298,8 +355,8 @@ class _JadwalScreenState extends State<JadwalScreen> {
             ),
             FilledButton(
               style: FilledButton.styleFrom(
-                backgroundColor: Theme.of(context).colorScheme.error,
-                foregroundColor: Theme.of(context).colorScheme.onError,
+                backgroundColor: SubakColors.dangerText,
+                foregroundColor: Colors.white,
               ),
               onPressed: () => Navigator.pop(dialogContext, true),
               child: const Text('Reset'),
@@ -329,6 +386,43 @@ class _JadwalScreenState extends State<JadwalScreen> {
   }
 }
 
+class _MetricKolom extends StatelessWidget {
+  const _MetricKolom({required this.label, required this.nilai});
+
+  final String label;
+  final String nilai;
+
+  @override
+  Widget build(BuildContext context) {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text(
+          label,
+          maxLines: 1,
+          overflow: TextOverflow.ellipsis,
+          style: const TextStyle(
+            fontSize: 11.5,
+            color: SubakColors.textSecondary,
+          ),
+        ),
+        const SizedBox(height: 3),
+        Text(
+          nilai,
+          maxLines: 1,
+          overflow: TextOverflow.ellipsis,
+          style: const TextStyle(
+            fontSize: 14,
+            fontWeight: FontWeight.w700,
+            color: SubakColors.textPrimary,
+            fontFeatures: [FontFeature.tabularFigures()],
+          ),
+        ),
+      ],
+    );
+  }
+}
+
 class _SlotJadwalCard extends StatelessWidget {
   const _SlotJadwalCard({
     required this.slot,
@@ -344,109 +438,139 @@ class _SlotJadwalCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final ColorScheme scheme = Theme.of(context).colorScheme;
-    final Color warnaStatus = switch (slot.status) {
-      StatusGiliran.terjadwal => scheme.secondary,
-      StatusGiliran.berjalan => scheme.primary,
-      StatusGiliran.selesai => Colors.green.shade700,
-      StatusGiliran.terlewat => scheme.error,
+    final (Color bgStatus, Color textStatus) = switch (slot.status) {
+      StatusGiliran.terjadwal => (SubakColors.softSage, SubakColors.forest),
+      StatusGiliran.berjalan => (SubakColors.forest, Colors.white),
+      StatusGiliran.selesai => (SubakColors.successBg, SubakColors.successText),
+      StatusGiliran.terlewat => (SubakColors.dangerBg, SubakColors.dangerText),
     };
 
-    return Card(
-      elevation: 0,
-      color: scheme.surfaceContainerLow,
-      shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(14),
-        side: BorderSide(color: scheme.outlineVariant),
+    return Container(
+      padding: const EdgeInsets.all(16),
+      decoration: BoxDecoration(
+        color: SubakColors.surface,
+        borderRadius: BorderRadius.circular(22),
       ),
-      child: Padding(
-        padding: const EdgeInsets.all(14),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Row(
-              children: [
-                CircleAvatar(
-                  radius: 16,
-                  backgroundColor: warnaStatus.withValues(alpha: 0.15),
-                  foregroundColor: warnaStatus,
-                  child: Text(
-                    '${slot.urutanSlot}',
-                    style: const TextStyle(fontWeight: FontWeight.bold),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              Container(
+                width: 36,
+                height: 36,
+                decoration: BoxDecoration(
+                  color: slot.status == StatusGiliran.berjalan
+                      ? SubakColors.forest
+                      : SubakColors.softSage,
+                  shape: BoxShape.circle,
+                ),
+                alignment: Alignment.center,
+                child: Text(
+                  '${slot.urutanSlot}',
+                  style: TextStyle(
+                    fontWeight: FontWeight.w800,
+                    color: slot.status == StatusGiliran.berjalan
+                        ? Colors.white
+                        : SubakColors.forest,
                   ),
                 ),
-                const SizedBox(width: 10),
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        petak?.namaPetak ?? 'Petak #${slot.petakId}',
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: Theme.of(context).textTheme.titleMedium
-                            ?.copyWith(fontWeight: FontWeight.w600),
+              ),
+              const SizedBox(width: 12),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      petak?.namaPetak ?? 'Petak #${slot.petakId}',
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: const TextStyle(
+                        fontSize: 16,
+                        fontWeight: FontWeight.w700,
+                        color: SubakColors.textPrimary,
                       ),
-                      Text(
-                        '${petak?.namaPetani ?? '-'} • '
-                        '${SubakFormatters.luasAre(slot.luasSaatJadwal)}',
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: Theme.of(context).textTheme.bodySmall,
-                      ),
-                    ],
-                  ),
-                ),
-                const SizedBox(width: 6),
-                Chip(
-                  label: Text(
-                    SubakLogic.formatDurasi(slot.durasiMenit),
-                    style: const TextStyle(fontWeight: FontWeight.bold),
-                  ),
-                  visualDensity: VisualDensity.compact,
-                ),
-              ],
-            ),
-            const SizedBox(height: 8),
-            Row(
-              children: [
-                const Icon(Icons.access_time, size: 16),
-                const SizedBox(width: 6),
-                Expanded(
-                  child: Text(
-                    '${SubakFormatters.tanggalJam(slot.waktuMulai)} – '
-                    '${SubakFormatters.tanggalJam(slot.waktuSelesai)}',
-                    maxLines: 2,
-                    overflow: TextOverflow.ellipsis,
-                    style: Theme.of(context).textTheme.bodyMedium,
-                  ),
-                ),
-                const SizedBox(width: 6),
-                PopupMenuButton<StatusGiliran>(
-                  enabled: enabled,
-                  tooltip: 'Ubah status giliran',
-                  onSelected: onUbahStatus,
-                  itemBuilder: (_) => StatusGiliran.values
-                      .map(
-                        (s) => PopupMenuItem<StatusGiliran>(
-                          value: s,
-                          child: Text(s.label),
-                        ),
-                      )
-                      .toList(),
-                  child: Chip(
-                    label: Text(
-                      slot.status.label,
-                      style: TextStyle(color: warnaStatus),
                     ),
-                    side: BorderSide(color: warnaStatus),
-                    visualDensity: VisualDensity.compact,
+                    Text(
+                      '${petak?.namaPetani ?? '-'} • '
+                      '${SubakFormatters.luasAre(slot.luasSaatJadwal)}',
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: const TextStyle(
+                        fontSize: 12.5,
+                        color: SubakColors.textSecondary,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+              const SizedBox(width: 8),
+              Container(
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 12,
+                  vertical: 6,
+                ),
+                decoration: BoxDecoration(
+                  color: SubakColors.softSage,
+                  borderRadius: BorderRadius.circular(999),
+                ),
+                child: Text(
+                  SubakLogic.formatDurasi(slot.durasiMenit),
+                  style: const TextStyle(
+                    fontSize: 14,
+                    fontWeight: FontWeight.w800,
+                    color: SubakColors.forest,
+                    fontFeatures: [FontFeature.tabularFigures()],
                   ),
                 ),
-              ],
-            ),
-          ],
-        ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 12),
+          Row(
+            children: [
+              const Icon(
+                Icons.access_time_rounded,
+                size: 16,
+                color: SubakColors.textSecondary,
+              ),
+              const SizedBox(width: 6),
+              Expanded(
+                child: Text(
+                  '${SubakFormatters.tanggalJam(slot.waktuMulai)} – '
+                  '${SubakFormatters.tanggalJam(slot.waktuSelesai)}',
+                  maxLines: 2,
+                  overflow: TextOverflow.ellipsis,
+                  style: const TextStyle(
+                    fontSize: 13,
+                    color: SubakColors.textPrimary,
+                    fontWeight: FontWeight.w500,
+                  ),
+                ),
+              ),
+              const SizedBox(width: 8),
+              PopupMenuButton<StatusGiliran>(
+                enabled: enabled,
+                tooltip: 'Ubah status giliran',
+                onSelected: onUbahStatus,
+                itemBuilder: (_) => StatusGiliran.values
+                    .map(
+                      (s) => PopupMenuItem<StatusGiliran>(
+                        value: s,
+                        child: Text(s.label),
+                      ),
+                    )
+                    .toList(),
+                child: SubakStatusBadge(
+                  label: slot.status.label,
+                  backgroundColor: bgStatus,
+                  textColor: textStatus,
+                  icon: Icons.keyboard_arrow_down_rounded,
+                ),
+              ),
+            ],
+          ),
+        ],
       ),
     );
   }

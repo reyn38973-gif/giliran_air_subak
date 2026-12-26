@@ -5,9 +5,12 @@ import '../models/pelanggaran_air.dart';
 import '../models/petak_sawah.dart';
 import '../models/tagihan_iuran.dart';
 import '../providers/subak_provider.dart';
+import '../theme/subak_theme.dart';
 import '../widgets/formatters.dart';
 import '../widgets/musim_sheet.dart';
+import '../widgets/organic_components.dart';
 import '../widgets/state_views.dart';
+import '../widgets/summary_card.dart';
 import 'iuran_form_screen.dart';
 import 'pelanggaran_form_screen.dart';
 
@@ -27,27 +30,8 @@ class _IuranPelanggaranScreenState extends State<IuranPelanggaranScreen> {
   @override
   Widget build(BuildContext context) {
     final SubakProvider provider = context.watch<SubakProvider>();
-    final ColorScheme scheme = Theme.of(context).colorScheme;
 
     return Scaffold(
-      appBar: AppBar(
-        title: const Text('Iuran & Denda Subak'),
-        actions: [
-          if (_mode == _ModeTabIuran.iuran)
-            IconButton(
-              tooltip: 'Generate iuran semua petak aktif',
-              onPressed: _sedangMemproses
-                  ? null
-                  : () => _generateIuranMassal(context),
-              icon: const Icon(Icons.playlist_add_check),
-            ),
-          IconButton(
-            tooltip: 'Ganti Musim Tanam',
-            onPressed: () => tampilkanSheetMusimTanam(context),
-            icon: const Icon(Icons.eco_outlined),
-          ),
-        ],
-      ),
       floatingActionButton: FloatingActionButton.extended(
         key: Key(
           _mode == _ModeTabIuran.iuran
@@ -55,110 +39,148 @@ class _IuranPelanggaranScreenState extends State<IuranPelanggaranScreen> {
               : 'fab_tambah_pelanggaran',
         ),
         heroTag: 'fab_iuran_pelanggaran',
-        onPressed: () {
-          if (provider.daftarPetak.isEmpty) {
-            ScaffoldMessenger.of(context).showSnackBar(
-              const SnackBar(
-                content: Text('Tambahkan petak sawah terlebih dahulu'),
-              ),
-            );
-            return;
-          }
-          Navigator.push(
-            context,
-            MaterialPageRoute<void>(
-              builder: (_) => _mode == _ModeTabIuran.iuran
-                  ? const IuranFormScreen()
-                  : const PelanggaranFormScreen(),
-            ),
-          );
-        },
-        icon: const Icon(Icons.add),
+        onPressed: _sedangMemproses
+            ? null
+            : () {
+                if (provider.daftarPetak.isEmpty) {
+                  ScaffoldMessenger.of(context).showSnackBar(
+                    const SnackBar(
+                      content: Text('Tambahkan petak sawah terlebih dahulu'),
+                    ),
+                  );
+                  return;
+                }
+                Navigator.push(
+                  context,
+                  MaterialPageRoute<void>(
+                    builder: (_) => _mode == _ModeTabIuran.iuran
+                        ? const IuranFormScreen()
+                        : const PelanggaranFormScreen(),
+                  ),
+                );
+              },
+        icon: const Icon(Icons.add_rounded),
         label: Text(
           _mode == _ModeTabIuran.iuran ? 'Tambah Iuran' : 'Catat Pelanggaran',
         ),
       ),
-      body: Builder(
-        builder: (BuildContext context) {
-          if (provider.isLoading) {
-            return const LoadingView();
-          }
-          if (provider.errorMessage != null) {
-            return ErrorStateView(
-              pesan: provider.errorMessage!,
-              onCobaLagi: () => provider.loadAllData(),
-            );
-          }
+      body: SafeArea(
+        child: Builder(
+          builder: (BuildContext context) {
+            if (provider.isLoading) {
+              return const LoadingView();
+            }
+            if (provider.errorMessage != null) {
+              return ErrorStateView(
+                pesan: provider.errorMessage!,
+                onCobaLagi: () => provider.loadAllData(),
+              );
+            }
 
-          return Column(
-            children: [
-              Padding(
-                padding: const EdgeInsets.fromLTRB(16, 8, 16, 8),
-                child: Column(
-                  children: [
-                    Row(
-                      children: [
-                        Icon(Icons.eco, size: 18, color: scheme.primary),
-                        const SizedBox(width: 6),
-                        Expanded(
-                          child: Text(
-                            'Musim: ${provider.musimAktif?.namaMusim ?? '-'}',
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                            style: Theme.of(context).textTheme.labelLarge
-                                ?.copyWith(fontWeight: FontWeight.w600),
-                          ),
-                        ),
-                        TextButton(
-                          onPressed: () => tampilkanSheetMusimTanam(context),
-                          child: const Text('Ganti Musim'),
-                        ),
-                      ],
-                    ),
-                    const SizedBox(height: 6),
-                    SizedBox(
-                      width: double.infinity,
-                      child: SegmentedButton<_ModeTabIuran>(
-                        segments: [
-                          ButtonSegment<_ModeTabIuran>(
-                            value: _ModeTabIuran.iuran,
-                            icon: const Icon(Icons.payments_outlined),
-                            label: Text(
-                              'Iuran (${provider.daftarTagihan.length})',
+            return Column(
+              children: [
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(20, 14, 20, 10),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      EditorialHeader(
+                        subjudulAtas: 'Keuangan Subak',
+                        judulUtama: 'Iuran & Denda',
+                        trailing: Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            if (_mode == _ModeTabIuran.iuran) ...[
+                              Material(
+                                color: SubakColors.surface,
+                                shape: const CircleBorder(),
+                                clipBehavior: Clip.antiAlias,
+                                child: IconButton(
+                                  tooltip: 'Generate iuran semua petak aktif',
+                                  onPressed: _sedangMemproses
+                                      ? null
+                                      : () => _generateIuranMassal(context),
+                                  icon: const Icon(
+                                    Icons.playlist_add_check_rounded,
+                                    color: SubakColors.forest,
+                                  ),
+                                ),
+                              ),
+                              const SizedBox(width: 8),
+                            ],
+                            Material(
+                              color: SubakColors.softSage,
+                              shape: const StadiumBorder(),
+                              clipBehavior: Clip.antiAlias,
+                              child: InkWell(
+                                onTap: () => tampilkanSheetMusimTanam(context),
+                                child: Padding(
+                                  padding: const EdgeInsets.symmetric(
+                                    horizontal: 12,
+                                    vertical: 9,
+                                  ),
+                                  child: Row(
+                                    mainAxisSize: MainAxisSize.min,
+                                    children: [
+                                      const Icon(
+                                        Icons.eco_outlined,
+                                        size: 16,
+                                        color: SubakColors.forest,
+                                      ),
+                                      const SizedBox(width: 5),
+                                      ConstrainedBox(
+                                        constraints: const BoxConstraints(
+                                          maxWidth: 100,
+                                        ),
+                                        child: Text(
+                                          provider.musimAktif?.namaMusim ?? '-',
+                                          maxLines: 1,
+                                          overflow: TextOverflow.ellipsis,
+                                          style: const TextStyle(
+                                            color: SubakColors.forest,
+                                            fontSize: 12.5,
+                                            fontWeight: FontWeight.w600,
+                                          ),
+                                        ),
+                                      ),
+                                    ],
+                                  ),
+                                ),
+                              ),
                             ),
-                          ),
-                          ButtonSegment<_ModeTabIuran>(
-                            value: _ModeTabIuran.pelanggaran,
-                            icon: const Icon(Icons.warning_amber_outlined),
-                            label: Text(
-                              'Pelanggaran (${provider.daftarPelanggaran.length})',
-                            ),
-                          ),
-                        ],
-                        selected: {_mode},
-                        onSelectionChanged: (Set<_ModeTabIuran> selected) {
-                          setState(() => _mode = selected.first);
-                        },
+                          ],
+                        ),
                       ),
-                    ),
-                  ],
+                      const SizedBox(height: 14),
+                      SubakPillToggle<_ModeTabIuran>(
+                        firstValue: _ModeTabIuran.iuran,
+                        firstLabel:
+                            'Tagihan (${provider.daftarTagihan.length})',
+                        secondValue: _ModeTabIuran.pelanggaran,
+                        secondLabel:
+                            'Pelanggaran (${provider.daftarPelanggaran.length})',
+                        selectedValue: _mode,
+                        onChanged: (_ModeTabIuran val) =>
+                            setState(() => _mode = val),
+                      ),
+                    ],
+                  ),
                 ),
-              ),
-              Expanded(
-                child: _mode == _ModeTabIuran.iuran
-                    ? _buildDaftarIuran(context, provider)
-                    : _buildDaftarPelanggaran(context, provider),
-              ),
-            ],
-          );
-        },
+                Expanded(
+                  child: _mode == _ModeTabIuran.iuran
+                      ? _buildDaftarIuran(context, provider)
+                      : _buildDaftarPelanggaran(context, provider),
+                ),
+              ],
+            );
+          },
+        ),
       ),
     );
   }
 
   Widget _buildDaftarIuran(BuildContext context, SubakProvider provider) {
     final List<TagihanIuran> daftar = provider.daftarTagihan;
-    final ColorScheme scheme = Theme.of(context).colorScheme;
 
     if (daftar.isEmpty) {
       return EmptyStateView(
@@ -172,157 +194,213 @@ class _IuranPelanggaranScreenState extends State<IuranPelanggaranScreen> {
       );
     }
 
-    return Column(
+    final double rasioLunas = provider.totalIuranMusim > 0
+        ? provider.totalIuranLunas / provider.totalIuranMusim
+        : 0.0;
+
+    return ListView(
+      padding: const EdgeInsets.fromLTRB(20, 4, 20, 100),
       children: [
-        Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
+        // Bento 2 kolom (Terkumpul vs Tunggakan)
+        IntrinsicHeight(
           child: Row(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
               Expanded(
-                child: _MiniStat(
-                  label: 'Total Iuran',
-                  nilai: SubakFormatters.rupiah(provider.totalIuranMusim),
-                  warna: scheme.primary,
+                child: SummaryCard(
+                  judul: 'Terkumpul',
+                  nilai: SubakFormatters.rupiah(provider.totalIuranLunas),
+                  subjudul:
+                      'Dari ${SubakFormatters.rupiah(provider.totalIuranMusim)}',
+                  icon: Icons.check_circle_outline_rounded,
+                  variant: BentoVariant.sage,
                 ),
               ),
-              const SizedBox(width: 8),
+              const SizedBox(width: 12),
               Expanded(
-                child: _MiniStat(
-                  label: 'Belum Lunas',
+                child: SummaryCard(
+                  judul: 'Tunggakan',
                   nilai: SubakFormatters.rupiah(provider.totalIuranBelumLunas),
-                  warna: scheme.error,
+                  subjudul:
+                      '${daftar.where((t) => t.statusBayar == StatusBayar.belumLunas).length} belum lunas',
+                  icon: Icons.hourglass_bottom_rounded,
+                  variant: BentoVariant.forest,
                 ),
               ),
             ],
           ),
         ),
-        Expanded(
-          child: ListView.separated(
-            padding: const EdgeInsets.fromLTRB(16, 8, 16, 96),
-            itemCount: daftar.length,
-            separatorBuilder: (_, _) => const SizedBox(height: 10),
-            itemBuilder: (BuildContext context, int index) {
-              final TagihanIuran tagihan = daftar[index];
-              final PetakSawah? petak = provider.cariPetakById(tagihan.petakId);
-              final bool lunas = tagihan.statusBayar == StatusBayar.lunas;
+        const SizedBox(height: 12),
+        Container(
+          padding: const EdgeInsets.all(16),
+          decoration: BoxDecoration(
+            color: SubakColors.surface,
+            borderRadius: BorderRadius.circular(22),
+          ),
+          child: SubakProgressBar(
+            label: 'Progres Pelunasan Iuran',
+            persenText: '${(rasioLunas * 100).round()}% Lunas',
+            value: rasioLunas,
+          ),
+        ),
+        const SizedBox(height: 14),
+        ...daftar.map((TagihanIuran tagihan) {
+          final PetakSawah? petak = provider.cariPetakById(tagihan.petakId);
+          final bool lunas = tagihan.statusBayar == StatusBayar.lunas;
 
-              return Card(
-                elevation: 0,
-                color: scheme.surfaceContainerLow,
-                shape: RoundedRectangleBorder(
-                  borderRadius: BorderRadius.circular(14),
-                  side: BorderSide(color: scheme.outlineVariant),
-                ),
-                child: Padding(
-                  padding: const EdgeInsets.all(14),
-                  child: Column(
+          return Padding(
+            padding: const EdgeInsets.only(bottom: 12),
+            child: Container(
+              padding: const EdgeInsets.all(16),
+              decoration: BoxDecoration(
+                color: SubakColors.surface,
+                borderRadius: BorderRadius.circular(22),
+              ),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Row(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      Row(
-                        children: [
-                          Expanded(
-                            child: Column(
-                              crossAxisAlignment: CrossAxisAlignment.start,
-                              children: [
-                                Text(
-                                  petak?.namaPetak ??
-                                      'Petak #${tagihan.petakId}',
-                                  maxLines: 1,
-                                  overflow: TextOverflow.ellipsis,
-                                  style: Theme.of(context).textTheme.titleMedium
-                                      ?.copyWith(fontWeight: FontWeight.w600),
-                                ),
-                                Text(
-                                  '${petak?.namaPetani ?? '-'} • '
-                                  '${SubakFormatters.luasAre(tagihan.luasAre)}',
-                                  maxLines: 1,
-                                  overflow: TextOverflow.ellipsis,
-                                  style: Theme.of(context).textTheme.bodySmall,
-                                ),
-                              ],
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(
+                              petak?.namaPetak ?? 'Petak #${tagihan.petakId}',
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: const TextStyle(
+                                fontSize: 16,
+                                fontWeight: FontWeight.w700,
+                                color: SubakColors.textPrimary,
+                              ),
                             ),
-                          ),
-                          Text(
-                            SubakFormatters.rupiah(tagihan.nominalIuran),
-                            style: Theme.of(context).textTheme.titleMedium
-                                ?.copyWith(
-                                  fontWeight: FontWeight.bold,
-                                  color: scheme.primary,
-                                ),
-                          ),
-                        ],
+                            const SizedBox(height: 2),
+                            Text(
+                              '${petak?.namaPetani ?? '-'} • '
+                              '${SubakFormatters.luasAre(tagihan.luasAre)}',
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: const TextStyle(
+                                fontSize: 12.5,
+                                color: SubakColors.textSecondary,
+                              ),
+                            ),
+                          ],
+                        ),
                       ),
-                      const SizedBox(height: 8),
-                      Row(
-                        children: [
-                          Expanded(
-                            child: Text(
-                              'Jatuh tempo: '
-                              '${SubakFormatters.tanggal(tagihan.tanggalJatuhTempo)}',
-                              style: Theme.of(context).textTheme.bodySmall,
-                            ),
-                          ),
-                          Chip(
-                            label: Text(tagihan.statusBayar.label),
-                            backgroundColor: lunas
-                                ? Colors.green.withValues(alpha: 0.15)
-                                : scheme.errorContainer.withValues(alpha: 0.5),
-                            visualDensity: VisualDensity.compact,
-                          ),
-                        ],
-                      ),
-                      const Divider(height: 16),
-                      Row(
-                        mainAxisAlignment: MainAxisAlignment.end,
-                        children: [
-                          TextButton.icon(
-                            onPressed: _sedangMemproses
-                                ? null
-                                : () => _toggleTagihan(context, tagihan, lunas),
-                            icon: Icon(
-                              lunas ? Icons.undo : Icons.check_circle_outline,
-                              size: 18,
-                            ),
-                            label: Text(lunas ? 'Batalkan' : 'Tandai Lunas'),
-                          ),
-                          IconButton(
-                            tooltip: 'Ubah tagihan',
-                            onPressed: () {
-                              Navigator.push(
-                                context,
-                                MaterialPageRoute<void>(
-                                  builder: (_) =>
-                                      IuranFormScreen(tagihan: tagihan),
-                                ),
-                              );
-                            },
-                            icon: const Icon(Icons.edit_outlined),
-                          ),
-                          IconButton(
-                            tooltip: 'Hapus tagihan',
-                            onPressed: () =>
-                                _konfirmasiHapusTagihan(context, tagihan),
-                            icon: Icon(
-                              Icons.delete_outline,
-                              color: scheme.error,
-                            ),
-                          ),
-                        ],
+                      const SizedBox(width: 8),
+                      Text(
+                        SubakFormatters.rupiah(tagihan.nominalIuran),
+                        style: const TextStyle(
+                          fontSize: 16.5,
+                          fontWeight: FontWeight.w800,
+                          color: SubakColors.forest,
+                          fontFeatures: [FontFeature.tabularFigures()],
+                        ),
                       ),
                     ],
                   ),
-                ),
-              );
-            },
-          ),
-        ),
+                  const SizedBox(height: 10),
+                  Row(
+                    children: [
+                      const Icon(
+                        Icons.event_outlined,
+                        size: 15,
+                        color: SubakColors.textSecondary,
+                      ),
+                      const SizedBox(width: 5),
+                      Expanded(
+                        child: Text(
+                          'Jatuh tempo: '
+                          '${SubakFormatters.tanggal(tagihan.tanggalJatuhTempo)}',
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: const TextStyle(
+                            fontSize: 12.5,
+                            color: SubakColors.textSecondary,
+                          ),
+                        ),
+                      ),
+                      SubakStatusBadge(
+                        label: tagihan.statusBayar.label,
+                        backgroundColor: lunas
+                            ? SubakColors.successBg
+                            : SubakColors.warningBg,
+                        textColor: lunas
+                            ? SubakColors.successText
+                            : SubakColors.warningText,
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: 12),
+                  Row(
+                    children: [
+                      Expanded(
+                        child: SubakSoftPillButton(
+                          label: lunas ? 'Batalkan Lunas' : 'Tandai Lunas',
+                          trailingIcon: lunas
+                              ? Icons.undo_rounded
+                              : Icons.check_circle_outline_rounded,
+                          onPressed: _sedangMemproses
+                              ? null
+                              : () => _toggleTagihan(context, tagihan, lunas),
+                        ),
+                      ),
+                      const SizedBox(width: 8),
+                      Material(
+                        color: SubakColors.canvas,
+                        shape: const CircleBorder(),
+                        clipBehavior: Clip.antiAlias,
+                        child: IconButton(
+                          tooltip: 'Ubah tagihan',
+                          onPressed: () {
+                            Navigator.push(
+                              context,
+                              MaterialPageRoute<void>(
+                                builder: (_) =>
+                                    IuranFormScreen(tagihan: tagihan),
+                              ),
+                            );
+                          },
+                          icon: const Icon(
+                            Icons.edit_outlined,
+                            size: 19,
+                            color: SubakColors.forest,
+                          ),
+                        ),
+                      ),
+                      const SizedBox(width: 6),
+                      Material(
+                        color: SubakColors.dangerBg,
+                        shape: const CircleBorder(),
+                        clipBehavior: Clip.antiAlias,
+                        child: IconButton(
+                          tooltip: 'Hapus tagihan',
+                          onPressed: _sedangMemproses
+                              ? null
+                              : () => _konfirmasiHapusTagihan(context, tagihan),
+                          icon: const Icon(
+                            Icons.delete_outline_rounded,
+                            size: 19,
+                            color: SubakColors.dangerText,
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                ],
+              ),
+            ),
+          );
+        }),
       ],
     );
   }
 
   Widget _buildDaftarPelanggaran(BuildContext context, SubakProvider provider) {
     final List<PelanggaranAir> daftar = provider.daftarPelanggaran;
-    final ColorScheme scheme = Theme.of(context).colorScheme;
 
     if (daftar.isEmpty) {
       return EmptyStateView(
@@ -352,137 +430,189 @@ class _IuranPelanggaranScreenState extends State<IuranPelanggaranScreen> {
       );
     }
 
-    return Column(
+    final int dendaLunas =
+        provider.totalDendaMusim - provider.totalDendaBelumLunas;
+    final double rasioDenda = provider.totalDendaMusim > 0
+        ? dendaLunas / provider.totalDendaMusim
+        : 0.0;
+
+    return ListView(
+      padding: const EdgeInsets.fromLTRB(20, 4, 20, 100),
       children: [
-        Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
+        // Bento 2 kolom (Total Kasus vs Total Denda)
+        IntrinsicHeight(
           child: Row(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
               Expanded(
-                child: _MiniStat(
-                  label: 'Total Denda Musim',
-                  nilai: SubakFormatters.rupiah(provider.totalDendaMusim),
-                  warna: scheme.error,
+                child: SummaryCard(
+                  judul: 'Total Pelanggaran',
+                  nilai: '${daftar.length} Kasus',
+                  subjudul:
+                      'Belum lunas ${SubakFormatters.rupiah(provider.totalDendaBelumLunas)}',
+                  icon: Icons.warning_amber_rounded,
+                  variant: BentoVariant.sage,
                 ),
               ),
-              const SizedBox(width: 8),
+              const SizedBox(width: 12),
               Expanded(
-                child: _MiniStat(
-                  label: 'Denda Belum Lunas',
-                  nilai: SubakFormatters.rupiah(provider.totalDendaBelumLunas),
-                  warna: scheme.tertiary,
+                child: SummaryCard(
+                  judul: 'Total Denda Musim',
+                  nilai: SubakFormatters.rupiah(provider.totalDendaMusim),
+                  subjudul: 'Reset saat ganti musim',
+                  icon: Icons.gavel_rounded,
+                  variant: BentoVariant.forest,
                 ),
               ),
             ],
           ),
         ),
-        Expanded(
-          child: ListView.separated(
-            padding: const EdgeInsets.fromLTRB(16, 8, 16, 96),
-            itemCount: daftar.length,
-            separatorBuilder: (_, _) => const SizedBox(height: 10),
-            itemBuilder: (BuildContext context, int index) {
-              final PelanggaranAir item = daftar[index];
-              final PetakSawah? petak = provider.cariPetakById(item.petakId);
-              final bool lunas = item.statusBayar == StatusBayar.lunas;
+        const SizedBox(height: 12),
+        Container(
+          padding: const EdgeInsets.all(16),
+          decoration: BoxDecoration(
+            color: SubakColors.surface,
+            borderRadius: BorderRadius.circular(22),
+          ),
+          child: SubakProgressBar(
+            label: 'Progres Pelunasan Denda',
+            persenText: '${(rasioDenda * 100).round()}% Lunas',
+            value: rasioDenda,
+          ),
+        ),
+        const SizedBox(height: 14),
+        ...daftar.map((PelanggaranAir item) {
+          final PetakSawah? petak = provider.cariPetakById(item.petakId);
+          final bool lunas = item.statusBayar == StatusBayar.lunas;
 
-              return Card(
-                elevation: 0,
-                color: scheme.surfaceContainerLow,
-                shape: RoundedRectangleBorder(
-                  borderRadius: BorderRadius.circular(14),
-                  side: BorderSide(color: scheme.outlineVariant),
-                ),
-                child: Padding(
-                  padding: const EdgeInsets.all(14),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
+          return Padding(
+            padding: const EdgeInsets.only(bottom: 12),
+            child: Container(
+              padding: const EdgeInsets.all(16),
+              decoration: BoxDecoration(
+                color: SubakColors.surface,
+                borderRadius: BorderRadius.circular(22),
+              ),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Row(
                     children: [
-                      Row(
-                        children: [
-                          Chip(
-                            label: Text(
-                              'Ke-${item.pelanggaranKe}',
-                              style: TextStyle(
-                                fontWeight: FontWeight.bold,
-                                color: scheme.onErrorContainer,
+                      SubakStatusBadge(
+                        label: 'Ke-${item.pelanggaranKe}',
+                        backgroundColor: SubakColors.dangerBg,
+                        textColor: SubakColors.dangerText,
+                      ),
+                      const SizedBox(width: 10),
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(
+                              petak?.namaPetak ?? 'Petak #${item.petakId}',
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: const TextStyle(
+                                fontSize: 16,
+                                fontWeight: FontWeight.w700,
+                                color: SubakColors.textPrimary,
                               ),
                             ),
-                            backgroundColor: scheme.errorContainer,
-                            visualDensity: VisualDensity.compact,
-                          ),
-                          const SizedBox(width: 10),
-                          Expanded(
-                            child: Column(
-                              crossAxisAlignment: CrossAxisAlignment.start,
-                              children: [
-                                Text(
-                                  petak?.namaPetak ?? 'Petak #${item.petakId}',
-                                  maxLines: 1,
-                                  overflow: TextOverflow.ellipsis,
-                                  style: Theme.of(context).textTheme.titleMedium
-                                      ?.copyWith(fontWeight: FontWeight.w600),
-                                ),
-                                Text(
-                                  petak?.namaPetani ?? '-',
-                                  maxLines: 1,
-                                  overflow: TextOverflow.ellipsis,
-                                  style: Theme.of(context).textTheme.bodySmall,
-                                ),
-                              ],
+                            Text(
+                              petak?.namaPetani ?? '-',
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: const TextStyle(
+                                fontSize: 12.5,
+                                color: SubakColors.textSecondary,
+                              ),
                             ),
-                          ),
-                          Text(
-                            SubakFormatters.rupiah(item.nominalDenda),
-                            style: Theme.of(context).textTheme.titleMedium
-                                ?.copyWith(
-                                  fontWeight: FontWeight.bold,
-                                  color: scheme.error,
-                                ),
-                          ),
-                        ],
+                          ],
+                        ),
                       ),
-                      const SizedBox(height: 8),
-                      Text(item.jenisPelanggaran),
-                      const SizedBox(height: 4),
+                      const SizedBox(width: 8),
                       Text(
-                        'Tanggal: '
-                        '${SubakFormatters.tanggal(item.tanggalPelanggaran)}',
-                        style: Theme.of(context).textTheme.bodySmall,
-                      ),
-                      const Divider(height: 16),
-                      Row(
-                        mainAxisAlignment: MainAxisAlignment.end,
-                        children: [
-                          TextButton.icon(
-                            onPressed: _sedangMemproses
-                                ? null
-                                : () =>
-                                      _togglePelanggaran(context, item, lunas),
-                            icon: Icon(
-                              lunas ? Icons.undo : Icons.check_circle_outline,
-                              size: 18,
-                            ),
-                            label: Text(lunas ? 'Batalkan' : 'Tandai Lunas'),
-                          ),
-                          IconButton(
-                            tooltip: 'Hapus pelanggaran',
-                            onPressed: () =>
-                                _konfirmasiHapusPelanggaran(context, item),
-                            icon: Icon(
-                              Icons.delete_outline,
-                              color: scheme.error,
-                            ),
-                          ),
-                        ],
+                        SubakFormatters.rupiah(item.nominalDenda),
+                        style: const TextStyle(
+                          fontSize: 16,
+                          fontWeight: FontWeight.w800,
+                          color: SubakColors.dangerText,
+                          fontFeatures: [FontFeature.tabularFigures()],
+                        ),
                       ),
                     ],
                   ),
-                ),
-              );
-            },
-          ),
-        ),
+                  const SizedBox(height: 10),
+                  Text(
+                    item.jenisPelanggaran,
+                    style: const TextStyle(
+                      fontSize: 13.5,
+                      color: SubakColors.textPrimary,
+                    ),
+                  ),
+                  const SizedBox(height: 6),
+                  Row(
+                    children: [
+                      Expanded(
+                        child: Text(
+                          'Tanggal: '
+                          '${SubakFormatters.tanggal(item.tanggalPelanggaran)}',
+                          style: const TextStyle(
+                            fontSize: 12,
+                            color: SubakColors.textSecondary,
+                          ),
+                        ),
+                      ),
+                      SubakStatusBadge(
+                        label: item.statusBayar.label,
+                        backgroundColor: lunas
+                            ? SubakColors.successBg
+                            : SubakColors.warningBg,
+                        textColor: lunas
+                            ? SubakColors.successText
+                            : SubakColors.warningText,
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: 12),
+                  Row(
+                    children: [
+                      Expanded(
+                        child: SubakSoftPillButton(
+                          label: lunas ? 'Batalkan Lunas' : 'Tandai Lunas',
+                          trailingIcon: lunas
+                              ? Icons.undo_rounded
+                              : Icons.check_circle_outline_rounded,
+                          onPressed: _sedangMemproses
+                              ? null
+                              : () => _togglePelanggaran(context, item, lunas),
+                        ),
+                      ),
+                      const SizedBox(width: 8),
+                      Material(
+                        color: SubakColors.dangerBg,
+                        shape: const CircleBorder(),
+                        clipBehavior: Clip.antiAlias,
+                        child: IconButton(
+                          tooltip: 'Hapus pelanggaran',
+                          onPressed: _sedangMemproses
+                              ? null
+                              : () =>
+                                    _konfirmasiHapusPelanggaran(context, item),
+                          icon: const Icon(
+                            Icons.delete_outline_rounded,
+                            size: 19,
+                            color: SubakColors.dangerText,
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                ],
+              ),
+            ),
+          );
+        }),
       ],
     );
   }
@@ -613,8 +743,8 @@ class _IuranPelanggaranScreenState extends State<IuranPelanggaranScreen> {
             ),
             FilledButton(
               style: FilledButton.styleFrom(
-                backgroundColor: Theme.of(context).colorScheme.error,
-                foregroundColor: Theme.of(context).colorScheme.onError,
+                backgroundColor: SubakColors.dangerText,
+                foregroundColor: Colors.white,
               ),
               onPressed: () => Navigator.pop(dialogContext, true),
               child: const Text('Hapus'),
@@ -668,8 +798,8 @@ class _IuranPelanggaranScreenState extends State<IuranPelanggaranScreen> {
             ),
             FilledButton(
               style: FilledButton.styleFrom(
-                backgroundColor: Theme.of(context).colorScheme.error,
-                foregroundColor: Theme.of(context).colorScheme.onError,
+                backgroundColor: SubakColors.dangerText,
+                foregroundColor: Colors.white,
               ),
               onPressed: () => Navigator.pop(dialogContext, true),
               child: const Text('Hapus'),
@@ -699,42 +829,5 @@ class _IuranPelanggaranScreenState extends State<IuranPelanggaranScreen> {
     } finally {
       if (mounted) setState(() => _sedangMemproses = false);
     }
-  }
-}
-
-class _MiniStat extends StatelessWidget {
-  const _MiniStat({
-    required this.label,
-    required this.nilai,
-    required this.warna,
-  });
-
-  final String label;
-  final String nilai;
-  final Color warna;
-
-  @override
-  Widget build(BuildContext context) {
-    final ColorScheme scheme = Theme.of(context).colorScheme;
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
-      decoration: BoxDecoration(
-        color: scheme.surfaceContainerLow,
-        borderRadius: BorderRadius.circular(12),
-        border: Border.all(color: scheme.outlineVariant),
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Text(label, style: Theme.of(context).textTheme.labelSmall),
-          const SizedBox(height: 2),
-          Text(
-            nilai,
-            style: Theme.of(context).textTheme.titleSmall
-                ?.copyWith(fontWeight: FontWeight.bold, color: warna),
-          ),
-        ],
-      ),
-    );
   }
 }

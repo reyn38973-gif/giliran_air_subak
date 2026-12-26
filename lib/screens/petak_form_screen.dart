@@ -5,7 +5,9 @@ import '../models/petak_sawah.dart';
 import '../providers/subak_provider.dart';
 import '../services/subak_logic.dart';
 import '../services/subak_repository.dart';
+import '../theme/subak_theme.dart';
 import '../widgets/formatters.dart';
+import '../widgets/organic_components.dart';
 
 class PetakFormScreen extends StatefulWidget {
   const PetakFormScreen({super.key, this.petak});
@@ -83,7 +85,7 @@ class _PetakFormScreenState extends State<PetakFormScreen> {
       body: Form(
         key: _formKey,
         child: SingleChildScrollView(
-          padding: const EdgeInsets.all(16),
+          padding: const EdgeInsets.fromLTRB(20, 8, 20, 28),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
@@ -95,7 +97,6 @@ class _PetakFormScreenState extends State<PetakFormScreen> {
                 decoration: const InputDecoration(
                   labelText: 'Nama Petani (Krama Subak)',
                   hintText: 'Contoh: I Wayan Sudarma',
-                  border: OutlineInputBorder(),
                   counterText: '',
                 ),
                 validator: (String? value) {
@@ -118,7 +119,6 @@ class _PetakFormScreenState extends State<PetakFormScreen> {
                 decoration: const InputDecoration(
                   labelText: 'Nama / Kode Petak Sawah',
                   hintText: 'Contoh: Petak A-1',
-                  border: OutlineInputBorder(),
                   counterText: '',
                 ),
                 validator: (String? value) {
@@ -147,7 +147,6 @@ class _PetakFormScreenState extends State<PetakFormScreen> {
                 decoration: const InputDecoration(
                   labelText: 'Blok / Tempek',
                   hintText: 'Contoh: Tempek Hulu',
-                  border: OutlineInputBorder(),
                   counterText: '',
                 ),
                 validator: (String? value) {
@@ -173,7 +172,6 @@ class _PetakFormScreenState extends State<PetakFormScreen> {
                       decoration: const InputDecoration(
                         labelText: 'Luas Sawah (are)',
                         hintText: 'Contoh: 35 atau 12,5',
-                        border: OutlineInputBorder(),
                       ),
                       validator: (String? value) {
                         final String bersih = value?.trim() ?? '';
@@ -197,7 +195,6 @@ class _PetakFormScreenState extends State<PetakFormScreen> {
                       decoration: const InputDecoration(
                         labelText: 'Urutan Hulu–Hilir',
                         hintText: 'Contoh: 1',
-                        border: OutlineInputBorder(),
                       ),
                       validator: (String? value) {
                         final String bersih = value?.trim() ?? '';
@@ -226,43 +223,84 @@ class _PetakFormScreenState extends State<PetakFormScreen> {
                 ],
               ),
               if (estimasiIuran != null) ...[
-                const SizedBox(height: 12),
-                Card(
-                  elevation: 0,
-                  color: Theme.of(context).colorScheme.secondaryContainer
-                      .withValues(alpha: 0.6),
-                  child: Padding(
-                    padding: const EdgeInsets.all(12),
-                    child: Row(
-                      children: [
-                        const Icon(Icons.calculate_outlined),
-                        const SizedBox(width: 10),
-                        Expanded(
-                          child: Text(
-                            'Estimasi Iuran Proporsional: '
-                            '${SubakFormatters.rupiah(estimasiIuran)}',
-                            style: const TextStyle(fontWeight: FontWeight.w600),
-                          ),
+                const SizedBox(height: 14),
+                Container(
+                  padding: const EdgeInsets.all(16),
+                  decoration: BoxDecoration(
+                    color: SubakColors.softSage,
+                    borderRadius: BorderRadius.circular(20),
+                  ),
+                  child: Row(
+                    children: [
+                      Container(
+                        width: 40,
+                        height: 40,
+                        decoration: const BoxDecoration(
+                          color: SubakColors.forest,
+                          shape: BoxShape.circle,
                         ),
-                      ],
-                    ),
+                        child: const Icon(
+                          Icons.calculate_outlined,
+                          size: 20,
+                          color: Colors.white,
+                        ),
+                      ),
+                      const SizedBox(width: 12),
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            const Text(
+                              'Estimasi Iuran Proporsional',
+                              style: TextStyle(
+                                fontSize: 12,
+                                color: SubakColors.textSecondary,
+                              ),
+                            ),
+                            Text(
+                              SubakFormatters.rupiah(estimasiIuran),
+                              style: const TextStyle(
+                                fontSize: 18,
+                                fontWeight: FontWeight.w800,
+                                color: SubakColors.forest,
+                                fontFeatures: [FontFeature.tabularFigures()],
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                    ],
                   ),
                 ),
               ],
-              const SizedBox(height: 10),
-              SwitchListTile(
-                key: const Key('switch_petak_aktif'),
-                contentPadding: EdgeInsets.zero,
-                title: const Text('Petak Aktif Ikut Giliran'),
-                subtitle: const Text(
-                  'Nonaktifkan bila sawah sedang bero atau tidak dialiri',
+              const SizedBox(height: 14),
+              Material(
+                color: SubakColors.surface,
+                shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(20),
+                  side: const BorderSide(color: SubakColors.border),
                 ),
-                value: _isAktif,
-                onChanged: _sedangMenyimpan
-                    ? null
-                    : (bool val) => setState(() => _isAktif = val),
+                clipBehavior: Clip.antiAlias,
+                child: SwitchListTile(
+                  key: const Key('switch_petak_aktif'),
+                  title: const Text(
+                    'Petak Aktif Ikut Giliran',
+                    style: TextStyle(fontWeight: FontWeight.w600),
+                  ),
+                  subtitle: const Text(
+                    'Nonaktifkan bila sawah sedang bero atau tidak dialiri',
+                    style: TextStyle(
+                      fontSize: 12.5,
+                      color: SubakColors.textSecondary,
+                    ),
+                  ),
+                  value: _isAktif,
+                  onChanged: _sedangMenyimpan
+                      ? null
+                      : (bool val) => setState(() => _isAktif = val),
+                ),
               ),
-              const SizedBox(height: 8),
+              const SizedBox(height: 14),
               TextFormField(
                 key: const Key('field_catatan_petak'),
                 controller: _catatanController,
@@ -270,22 +308,16 @@ class _PetakFormScreenState extends State<PetakFormScreen> {
                 maxLength: 200,
                 decoration: const InputDecoration(
                   labelText: 'Catatan Pintu Air (opsional)',
-                  border: OutlineInputBorder(),
                   counterText: '',
                 ),
               ),
               const SizedBox(height: 24),
-              FilledButton.icon(
+              SubakPillButton(
                 key: const Key('btn_simpan_petak'),
+                label: _isEditMode ? 'Simpan Perubahan' : 'Simpan Petak',
+                icon: Icons.check_rounded,
+                isLoading: _sedangMenyimpan,
                 onPressed: _sedangMenyimpan ? null : _simpan,
-                icon: _sedangMenyimpan
-                    ? const SizedBox(
-                        width: 18,
-                        height: 18,
-                        child: CircularProgressIndicator(strokeWidth: 2),
-                      )
-                    : const Icon(Icons.save),
-                label: Text(_isEditMode ? 'Simpan Perubahan' : 'Simpan Petak'),
               ),
             ],
           ),

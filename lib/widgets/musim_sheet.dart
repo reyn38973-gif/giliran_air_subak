@@ -4,7 +4,9 @@ import 'package:provider/provider.dart';
 import '../models/musim_tanam.dart';
 import '../providers/subak_provider.dart';
 import '../services/subak_repository.dart';
+import '../theme/subak_theme.dart';
 import 'formatters.dart';
+import 'organic_components.dart';
 
 Future<void> tampilkanSheetMusimTanam(BuildContext context) async {
   await showModalBottomSheet<void>(
@@ -32,14 +34,13 @@ class _MusimTanamSheetState extends State<_MusimTanamSheet> {
     final SubakProvider provider = context.watch<SubakProvider>();
     final List<MusimTanam> daftarMusim = provider.daftarMusim;
     final int? aktifId = provider.musimAktif?.id;
-    final ColorScheme scheme = Theme.of(context).colorScheme;
 
     return SafeArea(
       child: Padding(
         padding: EdgeInsets.fromLTRB(
-          16,
+          20,
           0,
-          16,
+          20,
           24 + MediaQuery.of(context).viewInsets.bottom,
         ),
         child: Column(
@@ -48,93 +49,138 @@ class _MusimTanamSheetState extends State<_MusimTanamSheet> {
           children: [
             Row(
               children: [
-                Expanded(
+                const Expanded(
                   child: Text(
                     'Kelola Musim Tanam',
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
-                    style: Theme.of(context).textTheme.titleLarge
-                        ?.copyWith(fontWeight: FontWeight.bold),
+                    style: TextStyle(
+                      fontSize: 20,
+                      fontWeight: FontWeight.w800,
+                      color: SubakColors.textPrimary,
+                      letterSpacing: -0.4,
+                    ),
                   ),
                 ),
                 const SizedBox(width: 8),
-                FilledButton.tonalIcon(
+                FilledButton.icon(
                   key: const Key('btn_tambah_musim_baru'),
                   onPressed: _sedangProses
                       ? null
                       : () => _tampilkanDialogTambahMusim(context),
-                  icon: const Icon(Icons.add),
+                  icon: const Icon(Icons.add_rounded, size: 18),
                   label: const Text('Musim Baru'),
+                  style: FilledButton.styleFrom(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 14,
+                      vertical: 10,
+                    ),
+                    textStyle: const TextStyle(
+                      fontSize: 13,
+                      fontWeight: FontWeight.w600,
+                    ),
+                  ),
                 ),
               ],
             ),
             const SizedBox(height: 6),
-            Text(
+            const Text(
               'Mengganti atau menambah musim tanam baru otomatis mereset '
               'hitungan pelanggaran ke-1 (Rp50.000) untuk musim tersebut.',
-              style: Theme.of(context).textTheme.bodySmall
-                  ?.copyWith(color: scheme.onSurfaceVariant),
+              style: TextStyle(
+                fontSize: 12.5,
+                color: SubakColors.textSecondary,
+                height: 1.35,
+              ),
             ),
-            const SizedBox(height: 12),
+            const SizedBox(height: 14),
             ConstrainedBox(
               constraints: const BoxConstraints(maxHeight: 320),
               child: ListView.separated(
                 shrinkWrap: true,
                 itemCount: daftarMusim.length,
-                separatorBuilder: (_, _) => const SizedBox(height: 8),
+                separatorBuilder: (_, _) => const SizedBox(height: 10),
                 itemBuilder: (BuildContext context, int index) {
                   final MusimTanam musim = daftarMusim[index];
                   final bool isSelected = musim.id == aktifId;
-                  return ListTile(
-                    shape: RoundedRectangleBorder(
-                      borderRadius: BorderRadius.circular(12),
-                      side: BorderSide(
-                        color: isSelected
-                            ? scheme.primary
-                            : scheme.outlineVariant,
+                  return Material(
+                    color: isSelected
+                        ? SubakColors.softSage
+                        : SubakColors.canvas,
+                    borderRadius: BorderRadius.circular(20),
+                    clipBehavior: Clip.antiAlias,
+                    child: InkWell(
+                      onTap: _sedangProses
+                          ? null
+                          : () => _pilihMusim(context, musim, isSelected),
+                      child: Padding(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 14,
+                          vertical: 12,
+                        ),
+                        child: Row(
+                          children: [
+                            Icon(
+                              isSelected
+                                  ? Icons.check_circle_rounded
+                                  : Icons.radio_button_unchecked_rounded,
+                              color: isSelected
+                                  ? SubakColors.forest
+                                  : SubakColors.textSecondary,
+                            ),
+                            const SizedBox(width: 12),
+                            Expanded(
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  Text(
+                                    musim.namaMusim,
+                                    maxLines: 1,
+                                    overflow: TextOverflow.ellipsis,
+                                    style: const TextStyle(
+                                      fontSize: 15,
+                                      fontWeight: FontWeight.w700,
+                                      color: SubakColors.textPrimary,
+                                    ),
+                                  ),
+                                  const SizedBox(height: 2),
+                                  Text(
+                                    'Mulai ${SubakFormatters.tanggal(musim.tanggalMulai)}'
+                                    '${musim.catatan != null ? ' • ${musim.catatan}' : ''}',
+                                    maxLines: 2,
+                                    overflow: TextOverflow.ellipsis,
+                                    style: const TextStyle(
+                                      fontSize: 12,
+                                      color: SubakColors.textSecondary,
+                                    ),
+                                  ),
+                                ],
+                              ),
+                            ),
+                            if (isSelected)
+                              const SubakStatusBadge(
+                                label: 'Aktif',
+                                backgroundColor: SubakColors.forest,
+                                textColor: Colors.white,
+                              ),
+                            if (daftarMusim.length > 1) ...[
+                              const SizedBox(width: 4),
+                              IconButton(
+                                tooltip: 'Hapus musim tanam',
+                                onPressed: _sedangProses
+                                    ? null
+                                    : () =>
+                                          _konfirmasiHapusMusim(context, musim),
+                                icon: const Icon(
+                                  Icons.delete_outline_rounded,
+                                  color: SubakColors.dangerText,
+                                ),
+                              ),
+                            ],
+                          ],
+                        ),
                       ),
                     ),
-                    tileColor: isSelected
-                        ? scheme.primaryContainer.withValues(alpha: 0.4)
-                        : null,
-                    leading: Icon(
-                      isSelected
-                          ? Icons.check_circle
-                          : Icons.radio_button_unchecked,
-                      color: isSelected ? scheme.primary : scheme.outline,
-                    ),
-                    title: Text(
-                      musim.namaMusim,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: const TextStyle(fontWeight: FontWeight.w600),
-                    ),
-                    subtitle: Text(
-                      'Mulai ${SubakFormatters.tanggal(musim.tanggalMulai)}'
-                      '${musim.catatan != null ? ' • ${musim.catatan}' : ''}',
-                      maxLines: 2,
-                      overflow: TextOverflow.ellipsis,
-                    ),
-                    trailing: Row(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        if (isSelected) const Chip(label: Text('Aktif')),
-                        if (daftarMusim.length > 1)
-                          IconButton(
-                            tooltip: 'Hapus musim tanam',
-                            onPressed: _sedangProses
-                                ? null
-                                : () => _konfirmasiHapusMusim(context, musim),
-                            icon: Icon(
-                              Icons.delete_outline,
-                              color: scheme.error,
-                            ),
-                          ),
-                      ],
-                    ),
-                    onTap: _sedangProses
-                        ? null
-                        : () => _pilihMusim(context, musim, isSelected),
                   );
                 },
               ),
@@ -192,8 +238,8 @@ class _MusimTanamSheetState extends State<_MusimTanamSheet> {
             ),
             FilledButton(
               style: FilledButton.styleFrom(
-                backgroundColor: Theme.of(context).colorScheme.error,
-                foregroundColor: Theme.of(context).colorScheme.onError,
+                backgroundColor: SubakColors.dangerText,
+                foregroundColor: Colors.white,
               ),
               onPressed: () => Navigator.pop(dialogContext, true),
               child: const Text('Hapus'),
@@ -256,7 +302,6 @@ class _MusimTanamSheetState extends State<_MusimTanamSheet> {
                         decoration: const InputDecoration(
                           labelText: 'Nama Musim Tanam',
                           hintText: 'Contoh: MT II 2026 (Gadu)',
-                          border: OutlineInputBorder(),
                           counterText: '',
                         ),
                         validator: (String? value) {
@@ -271,30 +316,39 @@ class _MusimTanamSheetState extends State<_MusimTanamSheet> {
                         },
                       ),
                       const SizedBox(height: 12),
-                      ListTile(
-                        contentPadding: EdgeInsets.zero,
-                        title: const Text('Tanggal Mulai'),
-                        subtitle: Text(SubakFormatters.tanggal(tanggalMulai)),
-                        trailing: const Icon(Icons.calendar_today),
-                        onTap: () async {
-                          final DateTime? picked = await showDatePicker(
-                            context: context,
-                            initialDate: tanggalMulai,
-                            firstDate: DateTime(2020),
-                            lastDate: DateTime(2035),
-                          );
-                          if (picked != null) {
-                            setDialogState(() => tanggalMulai = picked);
-                          }
-                        },
+                      Material(
+                        color: SubakColors.canvas,
+                        borderRadius: BorderRadius.circular(16),
+                        clipBehavior: Clip.antiAlias,
+                        child: ListTile(
+                          title: const Text(
+                            'Tanggal Mulai',
+                            style: TextStyle(fontWeight: FontWeight.w600),
+                          ),
+                          subtitle: Text(SubakFormatters.tanggal(tanggalMulai)),
+                          trailing: const Icon(
+                            Icons.calendar_today_rounded,
+                            color: SubakColors.forest,
+                          ),
+                          onTap: () async {
+                            final DateTime? picked = await showDatePicker(
+                              context: context,
+                              initialDate: tanggalMulai,
+                              firstDate: DateTime(2020),
+                              lastDate: DateTime(2035),
+                            );
+                            if (picked != null) {
+                              setDialogState(() => tanggalMulai = picked);
+                            }
+                          },
+                        ),
                       ),
-                      const SizedBox(height: 8),
+                      const SizedBox(height: 12),
                       TextFormField(
                         controller: catatanController,
                         maxLength: 150,
                         decoration: const InputDecoration(
                           labelText: 'Catatan (opsional)',
-                          border: OutlineInputBorder(),
                           counterText: '',
                         ),
                       ),

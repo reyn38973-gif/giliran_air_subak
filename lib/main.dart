@@ -7,6 +7,7 @@ import 'screens/iuran_pelanggaran_screen.dart';
 import 'screens/jadwal_screen.dart';
 import 'screens/petak_list_screen.dart';
 import 'services/subak_repository.dart';
+import 'theme/subak_theme.dart';
 
 void main() {
   WidgetsFlutterBinding.ensureInitialized();
@@ -25,10 +26,7 @@ class GiliranAirSubakApp extends StatelessWidget {
       child: MaterialApp(
         title: 'Giliran Air Subak',
         debugShowCheckedModeBanner: false,
-        theme: ThemeData(
-          colorSchemeSeed: const Color(0xFF2E7D32),
-          useMaterial3: true,
-        ),
+        theme: SubakTheme.light(),
         home: const MainShell(),
       ),
     );
@@ -60,31 +58,37 @@ class _MainShellState extends State<MainShell> {
 
     return Scaffold(
       body: IndexedStack(index: _selectedIndex, children: screens),
-      bottomNavigationBar: NavigationBar(
-        selectedIndex: _selectedIndex,
-        onDestinationSelected: _pindahTab,
-        destinations: const [
-          NavigationDestination(
-            icon: Icon(Icons.water_drop_outlined),
-            selectedIcon: Icon(Icons.water_drop),
-            label: 'Beranda',
-          ),
-          NavigationDestination(
-            icon: Icon(Icons.grass_outlined),
-            selectedIcon: Icon(Icons.grass),
-            label: 'Petak',
-          ),
-          NavigationDestination(
-            icon: Icon(Icons.schedule_outlined),
-            selectedIcon: Icon(Icons.schedule),
-            label: 'Jadwal',
-          ),
-          NavigationDestination(
-            icon: Icon(Icons.payments_outlined),
-            selectedIcon: Icon(Icons.payments),
-            label: 'Iuran',
-          ),
-        ],
+      bottomNavigationBar: Container(
+        decoration: const BoxDecoration(
+          color: SubakColors.surface,
+          border: Border(top: BorderSide(color: SubakColors.border, width: 1)),
+        ),
+        child: NavigationBar(
+          selectedIndex: _selectedIndex,
+          onDestinationSelected: _pindahTab,
+          destinations: const [
+            NavigationDestination(
+              icon: Icon(Icons.water_drop_outlined),
+              selectedIcon: Icon(Icons.water_drop_rounded),
+              label: 'Beranda',
+            ),
+            NavigationDestination(
+              icon: Icon(Icons.grass_outlined),
+              selectedIcon: Icon(Icons.grass_rounded),
+              label: 'Petak',
+            ),
+            NavigationDestination(
+              icon: Icon(Icons.schedule_outlined),
+              selectedIcon: Icon(Icons.schedule_rounded),
+              label: 'Jadwal',
+            ),
+            NavigationDestination(
+              icon: Icon(Icons.payments_outlined),
+              selectedIcon: Icon(Icons.payments_rounded),
+              label: 'Iuran',
+            ),
+          ],
+        ),
       ),
     );
   }

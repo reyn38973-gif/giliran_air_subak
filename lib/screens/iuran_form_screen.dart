@@ -6,7 +6,9 @@ import '../models/tagihan_iuran.dart';
 import '../providers/subak_provider.dart';
 import '../services/subak_logic.dart';
 import '../services/subak_repository.dart';
+import '../theme/subak_theme.dart';
 import '../widgets/formatters.dart';
+import '../widgets/organic_components.dart';
 
 class IuranFormScreen extends StatefulWidget {
   const IuranFormScreen({super.key, this.tagihan});
@@ -38,7 +40,6 @@ class _IuranFormScreenState extends State<IuranFormScreen> {
     if (t != null) {
       _selectedPetakId = t.petakId;
     } else {
-      // Utamakan memilih petak pertama yang belum punya tagihan di musim aktif.
       PetakSawah? belumDitagih;
       for (final PetakSawah p in daftarPetak) {
         if (p.id != null && !provider.isTagihanSudahAda(p.id!)) {
@@ -83,7 +84,7 @@ class _IuranFormScreenState extends State<IuranFormScreen> {
       body: Form(
         key: _formKey,
         child: SingleChildScrollView(
-          padding: const EdgeInsets.all(16),
+          padding: const EdgeInsets.fromLTRB(20, 8, 20, 28),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
@@ -93,7 +94,6 @@ class _IuranFormScreenState extends State<IuranFormScreen> {
                 isExpanded: true,
                 decoration: const InputDecoration(
                   labelText: 'Pilih Petak Sawah',
-                  border: OutlineInputBorder(),
                 ),
                 items: daftarPetak
                     .where((p) => p.id != null)
@@ -128,98 +128,116 @@ class _IuranFormScreenState extends State<IuranFormScreen> {
               ),
               const SizedBox(height: 14),
               if (nominalPreview != null && petakTerpilih != null)
-                Card(
-                  elevation: 0,
-                  color: Theme.of(context).colorScheme.primaryContainer
-                      .withValues(alpha: 0.5),
-                  child: Padding(
-                    padding: const EdgeInsets.all(14),
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        const Text(
-                          'Perhitungan Iuran Proporsional',
-                          style: TextStyle(fontWeight: FontWeight.w600),
+                Container(
+                  padding: const EdgeInsets.all(18),
+                  decoration: BoxDecoration(
+                    color: SubakColors.softSage,
+                    borderRadius: BorderRadius.circular(22),
+                  ),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      const Text(
+                        'Perhitungan Iuran Proporsional',
+                        style: TextStyle(
+                          fontSize: 13,
+                          fontWeight: FontWeight.w600,
+                          color: SubakColors.textPrimary,
                         ),
-                        const SizedBox(height: 4),
-                        Text(
-                          'Luas ${SubakFormatters.luasAre(petakTerpilih.luasAre)} × '
-                          '${SubakFormatters.rupiah(SubakLogic.tarifIuranPerSatuan)} / '
-                          '${SubakLogic.satuanLuasIuranAre.toInt()} are',
+                      ),
+                      const SizedBox(height: 4),
+                      Text(
+                        'Luas ${SubakFormatters.luasAre(petakTerpilih.luasAre)} × '
+                        '${SubakFormatters.rupiah(SubakLogic.tarifIuranPerSatuan)} / '
+                        '${SubakLogic.satuanLuasIuranAre.toInt()} are',
+                        style: const TextStyle(
+                          fontSize: 12.5,
+                          color: SubakColors.textSecondary,
                         ),
-                        const SizedBox(height: 6),
-                        Text(
-                          'Total: ${SubakFormatters.rupiah(nominalPreview)}',
-                          style: Theme.of(context).textTheme.titleLarge
-                              ?.copyWith(
-                                fontWeight: FontWeight.bold,
-                                color: Theme.of(context).colorScheme.primary,
-                              ),
+                      ),
+                      const SizedBox(height: 8),
+                      Text(
+                        'Total: ${SubakFormatters.rupiah(nominalPreview)}',
+                        style: const TextStyle(
+                          fontSize: 22,
+                          fontWeight: FontWeight.w800,
+                          color: SubakColors.forest,
+                          fontFeatures: [FontFeature.tabularFigures()],
                         ),
-                      ],
-                    ),
+                      ),
+                    ],
                   ),
                 ),
               const SizedBox(height: 14),
-              ListTile(
-                key: const Key('field_jatuh_tempo'),
+              Material(
+                color: SubakColors.surface,
                 shape: RoundedRectangleBorder(
-                  borderRadius: BorderRadius.circular(12),
-                  side: BorderSide(
-                    color: Theme.of(context).colorScheme.outlineVariant,
-                  ),
+                  borderRadius: BorderRadius.circular(18),
+                  side: const BorderSide(color: SubakColors.border),
                 ),
-                title: const Text('Tanggal Jatuh Tempo'),
-                subtitle: Text(SubakFormatters.tanggal(_jatuhTempo)),
-                trailing: const Icon(Icons.calendar_today),
-                onTap: _sedangMenyimpan
-                    ? null
-                    : () async {
-                        final DateTime? picked = await showDatePicker(
-                          context: context,
-                          initialDate: _jatuhTempo,
-                          firstDate: DateTime(2020),
-                          lastDate: DateTime(2035),
-                        );
-                        if (picked != null && mounted) {
-                          setState(() => _jatuhTempo = picked);
-                        }
-                      },
+                clipBehavior: Clip.antiAlias,
+                child: ListTile(
+                  key: const Key('field_jatuh_tempo'),
+                  title: const Text(
+                    'Tanggal Jatuh Tempo',
+                    style: TextStyle(fontWeight: FontWeight.w600),
+                  ),
+                  subtitle: Text(SubakFormatters.tanggal(_jatuhTempo)),
+                  trailing: const Icon(
+                    Icons.calendar_today_rounded,
+                    color: SubakColors.forest,
+                  ),
+                  onTap: _sedangMenyimpan
+                      ? null
+                      : () async {
+                          final DateTime? picked = await showDatePicker(
+                            context: context,
+                            initialDate: _jatuhTempo,
+                            firstDate: DateTime(2020),
+                            lastDate: DateTime(2035),
+                          );
+                          if (picked != null && mounted) {
+                            setState(() => _jatuhTempo = picked);
+                          }
+                        },
+                ),
               ),
-              const SizedBox(height: 10),
-              SwitchListTile(
-                contentPadding: EdgeInsets.zero,
-                title: const Text('Sudah Lunas'),
-                value: _isLunas,
-                onChanged: _sedangMenyimpan
-                    ? null
-                    : (bool val) => setState(() => _isLunas = val),
+              const SizedBox(height: 14),
+              Material(
+                color: SubakColors.surface,
+                shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(18),
+                  side: const BorderSide(color: SubakColors.border),
+                ),
+                clipBehavior: Clip.antiAlias,
+                child: SwitchListTile(
+                  title: const Text(
+                    'Sudah Lunas',
+                    style: TextStyle(fontWeight: FontWeight.w600),
+                  ),
+                  value: _isLunas,
+                  onChanged: _sedangMenyimpan
+                      ? null
+                      : (bool val) => setState(() => _isLunas = val),
+                ),
               ),
-              const SizedBox(height: 8),
+              const SizedBox(height: 14),
               TextFormField(
                 controller: _catatanController,
                 maxLines: 2,
                 maxLength: 200,
                 decoration: const InputDecoration(
                   labelText: 'Catatan (opsional)',
-                  border: OutlineInputBorder(),
                   counterText: '',
                 ),
               ),
               const SizedBox(height: 24),
-              FilledButton.icon(
+              SubakPillButton(
                 key: const Key('btn_simpan_iuran'),
+                label: _isEditMode ? 'Simpan Perubahan' : 'Simpan Tagihan',
+                icon: Icons.check_rounded,
+                isLoading: _sedangMenyimpan,
                 onPressed: _sedangMenyimpan ? null : _simpan,
-                icon: _sedangMenyimpan
-                    ? const SizedBox(
-                        width: 18,
-                        height: 18,
-                        child: CircularProgressIndicator(strokeWidth: 2),
-                      )
-                    : const Icon(Icons.save),
-                label: Text(
-                  _isEditMode ? 'Simpan Perubahan' : 'Simpan Tagihan',
-                ),
               ),
             ],
           ),

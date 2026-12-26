@@ -4,7 +4,9 @@ import 'package:provider/provider.dart';
 import '../models/petak_sawah.dart';
 import '../providers/subak_provider.dart';
 import '../services/subak_logic.dart';
+import '../theme/subak_theme.dart';
 import '../widgets/formatters.dart';
+import '../widgets/organic_components.dart';
 
 class PelanggaranFormScreen extends StatefulWidget {
   const PelanggaranFormScreen({super.key});
@@ -44,7 +46,6 @@ class _PelanggaranFormScreenState extends State<PelanggaranFormScreen> {
   Widget build(BuildContext context) {
     final SubakProvider provider = context.watch<SubakProvider>();
     final List<PetakSawah> daftarPetak = provider.daftarPetak;
-    final ColorScheme scheme = Theme.of(context).colorScheme;
 
     final int pelanggaranKe = _selectedPetakId != null
         ? provider.hitungPelanggaranBerikutnya(_selectedPetakId!)
@@ -56,7 +57,7 @@ class _PelanggaranFormScreenState extends State<PelanggaranFormScreen> {
       body: Form(
         key: _formKey,
         child: SingleChildScrollView(
-          padding: const EdgeInsets.all(16),
+          padding: const EdgeInsets.fromLTRB(20, 8, 20, 28),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
@@ -66,7 +67,6 @@ class _PelanggaranFormScreenState extends State<PelanggaranFormScreen> {
                 isExpanded: true,
                 decoration: const InputDecoration(
                   labelText: 'Pilih Petak Sawah',
-                  border: OutlineInputBorder(),
                 ),
                 items: daftarPetak
                     .where((p) => p.id != null)
@@ -90,41 +90,53 @@ class _PelanggaranFormScreenState extends State<PelanggaranFormScreen> {
                 },
               ),
               const SizedBox(height: 14),
-              Card(
-                elevation: 0,
-                color: scheme.errorContainer.withValues(alpha: 0.6),
-                child: Padding(
-                  padding: const EdgeInsets.all(14),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        'Musim Aktif: ${provider.musimAktif?.namaMusim ?? '-'}',
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: Theme.of(context).textTheme.labelMedium,
+              Container(
+                padding: const EdgeInsets.all(18),
+                decoration: BoxDecoration(
+                  color: SubakColors.dangerBg,
+                  borderRadius: BorderRadius.circular(22),
+                ),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      'Musim Aktif: ${provider.musimAktif?.namaMusim ?? '-'}',
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: const TextStyle(
+                        fontSize: 12,
+                        color: SubakColors.textSecondary,
                       ),
-                      const SizedBox(height: 4),
-                      Text(
-                        'Pelanggaran ke-$pelanggaranKe pada musim ini',
-                        style: const TextStyle(fontWeight: FontWeight.w600),
+                    ),
+                    const SizedBox(height: 4),
+                    Text(
+                      'Pelanggaran ke-$pelanggaranKe pada musim ini',
+                      style: const TextStyle(
+                        fontSize: 14,
+                        fontWeight: FontWeight.w700,
+                        color: SubakColors.textPrimary,
                       ),
-                      const SizedBox(height: 4),
-                      Text(
-                        'Nominal Denda: ${SubakFormatters.rupiah(nominalDenda)}',
-                        style: Theme.of(context).textTheme.titleLarge?.copyWith(
-                          fontWeight: FontWeight.bold,
-                          color: scheme.error,
-                        ),
+                    ),
+                    const SizedBox(height: 6),
+                    Text(
+                      'Nominal Denda: ${SubakFormatters.rupiah(nominalDenda)}',
+                      style: const TextStyle(
+                        fontSize: 22,
+                        fontWeight: FontWeight.w800,
+                        color: SubakColors.dangerText,
+                        fontFeatures: [FontFeature.tabularFigures()],
                       ),
-                      const SizedBox(height: 4),
-                      Text(
-                        'Aturan: ke-1 Rp50.000, lalu 2x lipat tiap pelanggaran '
-                        'berikutnya (reset otomatis saat ganti musim).',
-                        style: Theme.of(context).textTheme.bodySmall,
+                    ),
+                    const SizedBox(height: 6),
+                    const Text(
+                      'Aturan: ke-1 Rp50.000, lalu 2x lipat tiap pelanggaran '
+                      'berikutnya (reset otomatis saat ganti musim).',
+                      style: TextStyle(
+                        fontSize: 12,
+                        color: SubakColors.textSecondary,
                       ),
-                    ],
-                  ),
+                    ),
+                  ],
                 ),
               ),
               const SizedBox(height: 14),
@@ -135,7 +147,6 @@ class _PelanggaranFormScreenState extends State<PelanggaranFormScreen> {
                 maxLength: 150,
                 decoration: const InputDecoration(
                   labelText: 'Jenis / Deskripsi Pelanggaran',
-                  border: OutlineInputBorder(),
                   counterText: '',
                 ),
                 validator: (String? value) {
@@ -150,27 +161,37 @@ class _PelanggaranFormScreenState extends State<PelanggaranFormScreen> {
                 },
               ),
               const SizedBox(height: 14),
-              ListTile(
+              Material(
+                color: SubakColors.surface,
                 shape: RoundedRectangleBorder(
-                  borderRadius: BorderRadius.circular(12),
-                  side: BorderSide(color: scheme.outlineVariant),
+                  borderRadius: BorderRadius.circular(18),
+                  side: const BorderSide(color: SubakColors.border),
                 ),
-                title: const Text('Tanggal Pelanggaran'),
-                subtitle: Text(SubakFormatters.tanggal(_tanggalPelanggaran)),
-                trailing: const Icon(Icons.calendar_today),
-                onTap: _sedangMenyimpan
-                    ? null
-                    : () async {
-                        final DateTime? picked = await showDatePicker(
-                          context: context,
-                          initialDate: _tanggalPelanggaran,
-                          firstDate: DateTime(2020),
-                          lastDate: DateTime(2035),
-                        );
-                        if (picked != null && mounted) {
-                          setState(() => _tanggalPelanggaran = picked);
-                        }
-                      },
+                clipBehavior: Clip.antiAlias,
+                child: ListTile(
+                  title: const Text(
+                    'Tanggal Pelanggaran',
+                    style: TextStyle(fontWeight: FontWeight.w600),
+                  ),
+                  subtitle: Text(SubakFormatters.tanggal(_tanggalPelanggaran)),
+                  trailing: const Icon(
+                    Icons.calendar_today_rounded,
+                    color: SubakColors.forest,
+                  ),
+                  onTap: _sedangMenyimpan
+                      ? null
+                      : () async {
+                          final DateTime? picked = await showDatePicker(
+                            context: context,
+                            initialDate: _tanggalPelanggaran,
+                            firstDate: DateTime(2020),
+                            lastDate: DateTime(2035),
+                          );
+                          if (picked != null && mounted) {
+                            setState(() => _tanggalPelanggaran = picked);
+                          }
+                        },
+                ),
               ),
               const SizedBox(height: 14),
               TextFormField(
@@ -179,22 +200,16 @@ class _PelanggaranFormScreenState extends State<PelanggaranFormScreen> {
                 maxLength: 200,
                 decoration: const InputDecoration(
                   labelText: 'Catatan (opsional)',
-                  border: OutlineInputBorder(),
                   counterText: '',
                 ),
               ),
               const SizedBox(height: 24),
-              FilledButton.icon(
+              SubakPillButton(
                 key: const Key('btn_simpan_pelanggaran'),
+                label: 'Simpan Pelanggaran',
+                icon: Icons.check_rounded,
+                isLoading: _sedangMenyimpan,
                 onPressed: _sedangMenyimpan ? null : _simpan,
-                icon: _sedangMenyimpan
-                    ? const SizedBox(
-                        width: 18,
-                        height: 18,
-                        child: CircularProgressIndicator(strokeWidth: 2),
-                      )
-                    : const Icon(Icons.save),
-                label: const Text('Simpan Pelanggaran'),
               ),
             ],
           ),
