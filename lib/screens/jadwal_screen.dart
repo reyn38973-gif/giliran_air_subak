@@ -5,11 +5,19 @@ import '../models/jadwal_giliran.dart';
 import '../models/petak_sawah.dart';
 import '../providers/subak_provider.dart';
 import '../services/subak_logic.dart';
+import '../services/subak_repository.dart';
 import '../widgets/formatters.dart';
 import '../widgets/state_views.dart';
 
-class JadwalScreen extends StatelessWidget {
+class JadwalScreen extends StatefulWidget {
   const JadwalScreen({super.key});
+
+  @override
+  State<JadwalScreen> createState() => _JadwalScreenState();
+}
+
+class _JadwalScreenState extends State<JadwalScreen> {
+  bool _sedangMemproses = false;
 
   @override
   Widget build(BuildContext context) {
@@ -24,7 +32,9 @@ class JadwalScreen extends StatelessWidget {
           if (daftarJadwal.isNotEmpty)
             IconButton(
               tooltip: 'Reset jadwal siklus',
-              onPressed: () => _konfirmasiReset(context),
+              onPressed: _sedangMemproses
+                  ? null
+                  : () => _konfirmasiReset(context),
               icon: const Icon(Icons.delete_sweep_outlined),
             ),
         ],
@@ -32,8 +42,16 @@ class JadwalScreen extends StatelessWidget {
       floatingActionButton: FloatingActionButton.extended(
         key: const Key('btn_generate_jadwal'),
         heroTag: 'fab_jadwal',
-        onPressed: () => _mulaiGenerateJadwal(context),
-        icon: const Icon(Icons.auto_fix_high),
+        onPressed: _sedangMemproses
+            ? null
+            : () => _mulaiGenerateJadwal(context),
+        icon: _sedangMemproses
+            ? const SizedBox(
+                width: 18,
+                height: 18,
+                child: CircularProgressIndicator(strokeWidth: 2),
+              )
+            : const Icon(Icons.auto_fix_high),
         label: Text(
           daftarJadwal.isEmpty ? 'Buat Siklus 72 Jam' : 'Generate Ulang',
         ),
@@ -59,7 +77,9 @@ class JadwalScreen extends StatelessWidget {
                   '${SubakLogic.intervalPembulatanMenit} menit) untuk seluruh '
                   'petak aktif dari hulu ke hilir.',
               labelAksi: 'Buat Siklus 72 Jam',
-              onAksi: () => _mulaiGenerateJadwal(context),
+              onAksi: _sedangMemproses
+                  ? null
+                  : () => _mulaiGenerateJadwal(context),
             );
           }
 
@@ -90,13 +110,17 @@ class JadwalScreen extends StatelessWidget {
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
                         Row(
-                          mainAxisAlignment: MainAxisAlignment.spaceBetween,
                           children: [
-                            Text(
-                              daftarJadwal.first.kodeSiklus,
-                              style: Theme.of(context).textTheme.labelLarge
-                                  ?.copyWith(fontWeight: FontWeight.bold),
+                            Expanded(
+                              child: Text(
+                                daftarJadwal.first.kodeSiklus,
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: Theme.of(context).textTheme.labelLarge
+                                    ?.copyWith(fontWeight: FontWeight.bold),
+                              ),
                             ),
+                            const SizedBox(width: 8),
                             Text(
                               'Total ${SubakLogic.formatDurasi(totalMenit)}',
                               style: Theme.of(context).textTheme.labelLarge
@@ -119,6 +143,8 @@ class JadwalScreen extends StatelessWidget {
                         Text(
                           '$jumlahSelesai dari ${daftarJadwal.length} slot selesai '
                           '(${provider.musimAktif?.namaMusim ?? '-'})',
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
                           style: Theme.of(context).textTheme.bodySmall,
                         ),
                       ],
@@ -139,22 +165,9 @@ class JadwalScreen extends StatelessWidget {
                     return _SlotJadwalCard(
                       slot: slot,
                       petak: petak,
-                      onUbahStatus: (StatusGiliran statusBaru) async {
-                        await context.read<SubakProvider>().ubahStatusJadwal(
-                          slot,
-                          statusBaru,
-                        );
-                        if (context.mounted) {
-                          ScaffoldMessenger.of(context).showSnackBar(
-                            SnackBar(
-                              content: Text(
-                                'Status slot #${slot.urutanSlot} diubah ke '
-                                '${statusBaru.label}',
-                              ),
-                            ),
-                          );
-                        }
-                      },
+                      enabled: !_sedangMemproses,
+                      onUbahStatus: (StatusGiliran statusBaru) =>
+                          _ubahStatusSlot(context, slot, statusBaru),
                     );
                   },
                 ),
@@ -166,7 +179,37 @@ class JadwalScreen extends StatelessWidget {
     );
   }
 
+  Future<void> _ubahStatusSlot(
+    BuildContext context,
+    JadwalGiliran slot,
+    StatusGiliran statusBaru,
+  ) async {
+    if (_sedangMemproses) return;
+    setState(() => _sedangMemproses = true);
+    try {
+      await context.read<SubakProvider>().ubahStatusJadwal(slot, statusBaru);
+      if (mounted && context.mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text(
+              'Status slot #${slot.urutanSlot} diubah ke ${statusBaru.label}',
+            ),
+          ),
+        );
+      }
+    } catch (e) {
+      if (mounted && context.mounted) {
+        ScaffoldMessenger.of(
+          context,
+        ).showSnackBar(SnackBar(content: Text('Gagal memperbarui status: $e')));
+      }
+    } finally {
+      if (mounted) setState(() => _sedangMemproses = false);
+    }
+  }
+
   Future<void> _mulaiGenerateJadwal(BuildContext context) async {
+    if (_sedangMemproses) return;
     final SubakProvider provider = context.read<SubakProvider>();
     if (provider.petakAktif.isEmpty) {
       ScaffoldMessenger.of(context).showSnackBar(
@@ -187,14 +230,14 @@ class JadwalScreen extends StatelessWidget {
       lastDate: DateTime(2035),
       helpText: 'Pilih Tanggal Mulai Siklus 72 Jam',
     );
-    if (tanggal == null || !context.mounted) return;
+    if (tanggal == null || !mounted || !context.mounted) return;
 
     final TimeOfDay? jam = await showTimePicker(
       context: context,
       initialTime: const TimeOfDay(hour: 6, minute: 0),
       helpText: 'Pilih Jam Mulai Aliran',
     );
-    if (jam == null || !context.mounted) return;
+    if (jam == null || !mounted || !context.mounted) return;
 
     final DateTime waktuMulai = DateTime(
       tanggal.year,
@@ -204,19 +247,42 @@ class JadwalScreen extends StatelessWidget {
       jam.minute,
     );
 
-    final int jumlahSlot = await provider.generateJadwalSiklus(waktuMulai);
-    if (context.mounted) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text(
-            'Jadwal siklus 72 jam berhasil dibuat ($jumlahSlot slot)',
+    setState(() => _sedangMemproses = true);
+    try {
+      final int jumlahSlot = await provider.generateJadwalSiklus(waktuMulai);
+      if (mounted && context.mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text(
+              jumlahSlot > 0
+                  ? 'Jadwal siklus 72 jam berhasil dibuat ($jumlahSlot slot)'
+                  : 'Tidak ada petak aktif untuk dibuatkan jadwal',
+            ),
           ),
-        ),
-      );
+        );
+      }
+    } on DuplicateDataException catch (e) {
+      if (mounted && context.mounted) {
+        ScaffoldMessenger.of(context)
+            .showSnackBar(SnackBar(content: Text(e.message)));
+      }
+    } on StateError catch (e) {
+      if (mounted && context.mounted) {
+        ScaffoldMessenger.of(context)
+            .showSnackBar(SnackBar(content: Text(e.message)));
+      }
+    } catch (e) {
+      if (mounted && context.mounted) {
+        ScaffoldMessenger.of(context)
+            .showSnackBar(SnackBar(content: Text('Gagal membuat jadwal: $e')));
+      }
+    } finally {
+      if (mounted) setState(() => _sedangMemproses = false);
     }
   }
 
   Future<void> _konfirmasiReset(BuildContext context) async {
+    if (_sedangMemproses) return;
     final bool? setuju = await showDialog<bool>(
       context: context,
       builder: (BuildContext dialogContext) {
@@ -243,13 +309,22 @@ class JadwalScreen extends StatelessWidget {
       },
     );
 
-    if (setuju == true && context.mounted) {
+    if (setuju != true || !mounted || !context.mounted) return;
+    setState(() => _sedangMemproses = true);
+    try {
       await context.read<SubakProvider>().resetJadwalMusimAktif();
-      if (context.mounted) {
+      if (mounted && context.mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
           const SnackBar(content: Text('Jadwal siklus berhasil direset')),
         );
       }
+    } catch (e) {
+      if (mounted && context.mounted) {
+        ScaffoldMessenger.of(context)
+            .showSnackBar(SnackBar(content: Text('Gagal mereset jadwal: $e')));
+      }
+    } finally {
+      if (mounted) setState(() => _sedangMemproses = false);
     }
   }
 }
@@ -258,11 +333,13 @@ class _SlotJadwalCard extends StatelessWidget {
   const _SlotJadwalCard({
     required this.slot,
     required this.petak,
+    required this.enabled,
     required this.onUbahStatus,
   });
 
   final JadwalGiliran slot;
   final PetakSawah? petak;
+  final bool enabled;
   final ValueChanged<StatusGiliran> onUbahStatus;
 
   @override
@@ -305,17 +382,22 @@ class _SlotJadwalCard extends StatelessWidget {
                     children: [
                       Text(
                         petak?.namaPetak ?? 'Petak #${slot.petakId}',
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
                         style: Theme.of(context).textTheme.titleMedium
                             ?.copyWith(fontWeight: FontWeight.w600),
                       ),
                       Text(
                         '${petak?.namaPetani ?? '-'} • '
                         '${SubakFormatters.luasAre(slot.luasSaatJadwal)}',
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
                         style: Theme.of(context).textTheme.bodySmall,
                       ),
                     ],
                   ),
                 ),
+                const SizedBox(width: 6),
                 Chip(
                   label: Text(
                     SubakLogic.formatDurasi(slot.durasiMenit),
@@ -334,10 +416,14 @@ class _SlotJadwalCard extends StatelessWidget {
                   child: Text(
                     '${SubakFormatters.tanggalJam(slot.waktuMulai)} – '
                     '${SubakFormatters.tanggalJam(slot.waktuSelesai)}',
+                    maxLines: 2,
+                    overflow: TextOverflow.ellipsis,
                     style: Theme.of(context).textTheme.bodyMedium,
                   ),
                 ),
+                const SizedBox(width: 6),
                 PopupMenuButton<StatusGiliran>(
+                  enabled: enabled,
                   tooltip: 'Ubah status giliran',
                   onSelected: onUbahStatus,
                   itemBuilder: (_) => StatusGiliran.values

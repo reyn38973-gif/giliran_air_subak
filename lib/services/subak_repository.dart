@@ -4,14 +4,62 @@ import '../models/pelanggaran_air.dart';
 import '../models/petak_sawah.dart';
 import '../models/tagihan_iuran.dart';
 
+/// Exception dasar untuk pelanggaran aturan keunikan data di aplikasi Subak.
+class DuplicateDataException implements Exception {
+  const DuplicateDataException(this.message);
+
+  final String message;
+
+  @override
+  String toString() => message;
+}
+
 /// Exception khusus ketika nomor urut giliran (`urutan_giliran`) sudah dipakai
 /// oleh petak sawah lain.
-class DuplicateUrutanException implements Exception {
-  const DuplicateUrutanException(this.urutanGiliran);
+class DuplicateUrutanException extends DuplicateDataException {
+  const DuplicateUrutanException(this.urutanGiliran)
+    : super('Nomor urut $urutanGiliran sudah digunakan petak lain');
 
   final int urutanGiliran;
+}
 
-  String get message => 'Nomor urut $urutanGiliran sudah digunakan petak lain';
+/// Exception khusus ketika nama/kode petak (`nama_petak`) sudah dipakai.
+class DuplicateNamaPetakException extends DuplicateDataException {
+  const DuplicateNamaPetakException(this.namaPetak)
+    : super('Nama petak "$namaPetak" sudah digunakan petak lain');
+
+  final String namaPetak;
+}
+
+/// Exception khusus ketika nama musim tanam sudah ada.
+class DuplicateMusimException extends DuplicateDataException {
+  const DuplicateMusimException(this.namaMusim)
+    : super('Nama musim tanam "$namaMusim" sudah ada');
+
+  final String namaMusim;
+}
+
+/// Exception khusus ketika tagihan iuran untuk petak dan musim yang sama sudah ada.
+class DuplicateTagihanException extends DuplicateDataException {
+  const DuplicateTagihanException([
+    super.message =
+        'Tagihan iuran untuk petak ini pada musim tanam aktif sudah ada',
+  ]);
+}
+
+/// Exception khusus ketika kode siklus atau slot petak duplikat dalam jadwal.
+class DuplicateJadwalException extends DuplicateDataException {
+  const DuplicateJadwalException([
+    super.message = 'Kode siklus atau slot petak sudah ada dalam jadwal',
+  ]);
+}
+
+/// Exception ketika operasi pada musim tanam melanggar aturan integritas
+/// (misalnya mencoba menghapus satu-satunya musim tanam yang tersedia).
+class MusimAktifException implements Exception {
+  const MusimAktifException(this.message);
+
+  final String message;
 
   @override
   String toString() => message;
@@ -34,6 +82,10 @@ abstract class SubakRepository {
 
   // === Jadwal Giliran ===
   Future<List<JadwalGiliran>> getJadwalByMusim(int musimTanamId);
+  Future<bool> isKodeSiklusDipakaiMusimLain(
+    String kodeSiklus, {
+    required int musimTanamId,
+  });
   Future<void> replaceJadwalMusim(
     int musimTanamId,
     List<JadwalGiliran> daftarSlot,

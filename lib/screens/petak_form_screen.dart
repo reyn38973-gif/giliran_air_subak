@@ -67,15 +67,12 @@ class _PetakFormScreenState extends State<PetakFormScreen> {
     super.dispose();
   }
 
-  double? get _parsedLuas {
-    final String raw = _luasAreController.text.trim().replaceAll(',', '.');
-    return double.tryParse(raw);
-  }
+  double? get _parsedLuas => SubakLogic.parseLuasAre(_luasAreController.text);
 
   @override
   Widget build(BuildContext context) {
     final double? luasPreview = _parsedLuas;
-    final int? estimasiIuran = (luasPreview != null && luasPreview > 0)
+    final int? estimasiIuran = luasPreview != null
         ? SubakLogic.hitungIuranPokok(luasPreview)
         : null;
 
@@ -94,16 +91,19 @@ class _PetakFormScreenState extends State<PetakFormScreen> {
                 key: const Key('field_nama_petani'),
                 controller: _namaPetaniController,
                 textCapitalization: TextCapitalization.words,
+                maxLength: 80,
                 decoration: const InputDecoration(
                   labelText: 'Nama Petani (Krama Subak)',
                   hintText: 'Contoh: I Wayan Sudarma',
                   border: OutlineInputBorder(),
+                  counterText: '',
                 ),
                 validator: (String? value) {
-                  if (value == null || value.trim().isEmpty) {
+                  final String bersih = value?.trim() ?? '';
+                  if (bersih.isEmpty) {
                     return 'Nama petani wajib diisi';
                   }
-                  if (value.trim().length < 2) {
+                  if (bersih.length < 2) {
                     return 'Nama petani minimal 2 karakter';
                   }
                   return null;
@@ -114,14 +114,26 @@ class _PetakFormScreenState extends State<PetakFormScreen> {
                 key: const Key('field_nama_petak'),
                 controller: _namaPetakController,
                 textCapitalization: TextCapitalization.words,
+                maxLength: 60,
                 decoration: const InputDecoration(
                   labelText: 'Nama / Kode Petak Sawah',
                   hintText: 'Contoh: Petak A-1',
                   border: OutlineInputBorder(),
+                  counterText: '',
                 ),
                 validator: (String? value) {
-                  if (value == null || value.trim().isEmpty) {
+                  final String bersih = value?.trim() ?? '';
+                  if (bersih.isEmpty) {
                     return 'Nama petak sawah wajib diisi';
+                  }
+                  final bool duplikat = context
+                      .read<SubakProvider>()
+                      .isNamaPetakDipakai(
+                        bersih,
+                        abaikanPetakId: widget.petak?.id,
+                      );
+                  if (duplikat) {
+                    return 'Nama petak "$bersih" sudah digunakan petak lain';
                   }
                   return null;
                 },
@@ -131,13 +143,16 @@ class _PetakFormScreenState extends State<PetakFormScreen> {
                 key: const Key('field_blok_tempek'),
                 controller: _blokTempekController,
                 textCapitalization: TextCapitalization.words,
+                maxLength: 60,
                 decoration: const InputDecoration(
                   labelText: 'Blok / Tempek',
                   hintText: 'Contoh: Tempek Hulu',
                   border: OutlineInputBorder(),
+                  counterText: '',
                 ),
                 validator: (String? value) {
-                  if (value == null || value.trim().isEmpty) {
+                  final String bersih = value?.trim() ?? '';
+                  if (bersih.isEmpty) {
                     return 'Blok atau tempek wajib diisi';
                   }
                   return null;
@@ -157,18 +172,17 @@ class _PetakFormScreenState extends State<PetakFormScreen> {
                       onChanged: (_) => setState(() {}),
                       decoration: const InputDecoration(
                         labelText: 'Luas Sawah (are)',
-                        hintText: 'Contoh: 35',
+                        hintText: 'Contoh: 35 atau 12,5',
                         border: OutlineInputBorder(),
                       ),
                       validator: (String? value) {
-                        if (value == null || value.trim().isEmpty) {
+                        final String bersih = value?.trim() ?? '';
+                        if (bersih.isEmpty) {
                           return 'Luas wajib diisi';
                         }
-                        final double? angka = double.tryParse(
-                          value.trim().replaceAll(',', '.'),
-                        );
-                        if (angka == null || angka <= 0) {
-                          return 'Luas harus angka > 0';
+                        final double? angka = SubakLogic.parseLuasAre(bersih);
+                        if (angka == null) {
+                          return 'Luas harus angka 0,1–10.000 are';
                         }
                         return null;
                       },
@@ -186,12 +200,15 @@ class _PetakFormScreenState extends State<PetakFormScreen> {
                         border: OutlineInputBorder(),
                       ),
                       validator: (String? value) {
-                        if (value == null || value.trim().isEmpty) {
+                        final String bersih = value?.trim() ?? '';
+                        if (bersih.isEmpty) {
                           return 'Urutan wajib diisi';
                         }
-                        final int? urutan = int.tryParse(value.trim());
-                        if (urutan == null || urutan < 1) {
-                          return 'Urutan minimal 1';
+                        final int? urutan = SubakLogic.parseUrutanGiliran(
+                          bersih,
+                        );
+                        if (urutan == null) {
+                          return 'Urutan harus bilangan bulat 1–10.000';
                         }
                         final bool duplikat = context
                             .read<SubakProvider>()
@@ -241,16 +258,20 @@ class _PetakFormScreenState extends State<PetakFormScreen> {
                   'Nonaktifkan bila sawah sedang bero atau tidak dialiri',
                 ),
                 value: _isAktif,
-                onChanged: (bool val) => setState(() => _isAktif = val),
+                onChanged: _sedangMenyimpan
+                    ? null
+                    : (bool val) => setState(() => _isAktif = val),
               ),
               const SizedBox(height: 8),
               TextFormField(
                 key: const Key('field_catatan_petak'),
                 controller: _catatanController,
                 maxLines: 2,
+                maxLength: 200,
                 decoration: const InputDecoration(
                   labelText: 'Catatan Pintu Air (opsional)',
                   border: OutlineInputBorder(),
+                  counterText: '',
                 ),
               ),
               const SizedBox(height: 24),
@@ -274,14 +295,15 @@ class _PetakFormScreenState extends State<PetakFormScreen> {
   }
 
   Future<void> _simpan() async {
+    if (_sedangMenyimpan) return;
     if (_formKey.currentState?.validate() != true) return;
+
+    final double? luas = SubakLogic.parseLuasAre(_luasAreController.text);
+    final int? urutan = SubakLogic.parseUrutanGiliran(_urutanController.text);
+    if (luas == null || urutan == null) return;
 
     setState(() => _sedangMenyimpan = true);
     try {
-      final double luas = double.parse(
-        _luasAreController.text.trim().replaceAll(',', '.'),
-      );
-      final int urutan = int.parse(_urutanController.text.trim());
       final DateTime now = DateTime.now();
       final String? catatan = _catatanController.text.trim().isEmpty
           ? null
@@ -331,7 +353,7 @@ class _PetakFormScreenState extends State<PetakFormScreen> {
         );
         Navigator.pop(context);
       }
-    } on DuplicateUrutanException catch (e) {
+    } on DuplicateDataException catch (e) {
       if (mounted) {
         ScaffoldMessenger.of(context)
             .showSnackBar(SnackBar(content: Text(e.message)));

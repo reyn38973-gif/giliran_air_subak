@@ -12,12 +12,44 @@ class SubakLogic {
   static const int durasiSiklusMenit = durasiSiklusJam * 60; // 4.320 menit
   static const int intervalPembulatanMenit = 15;
   static const int minimalDurasiMenit = 15;
+  static const int maksimalPetakPerSiklus =
+      durasiSiklusMenit ~/ minimalDurasiMenit; // 288 petak
 
   static const double satuanLuasIuranAre = 10.0;
   static const int tarifIuranPerSatuan = 15000; // Rp15.000 per 10 are
+  static const double batasMaksimalLuasAre = 10000.0;
+  static const int batasMaksimalUrutan = 10000;
 
   static const int dendaDasarPelanggaran = 50000; // Pelanggaran ke-1 = Rp50.000
   static const int pengaliDendaPelanggaran = 2; // 2x lipat per pelanggaran
+
+  /// Menormalisasi teks untuk pengecekan keunikan yang tidak peka huruf
+  /// besar/kecil dan mengabaikan spasi di awal/akhir (`LOWER(TRIM(...))`).
+  static String normalisasiTeks(String nilai) => nilai.trim().toLowerCase();
+
+  /// Mem-parsing input luas sawah (mendukung koma maupun titik desimal).
+  /// Mengembalikan `null` bila format tidak valid, NaN, Infinity, <= 0, atau
+  /// melebihi [batasMaksimalLuasAre].
+  static double? parseLuasAre(String input) {
+    final String bersih = input.trim();
+    if (bersih.isEmpty) return null;
+    final String normal = bersih.replaceAll(',', '.');
+    if (!RegExp(r'^\d+(\.\d+)?$').hasMatch(normal)) return null;
+    final double? nilai = double.tryParse(normal);
+    if (nilai == null || !nilai.isFinite || nilai <= 0) return null;
+    if (nilai > batasMaksimalLuasAre) return null;
+    return nilai;
+  }
+
+  /// Mem-parsing input nomor urut giliran (hanya bilangan bulat positif >= 1).
+  static int? parseUrutanGiliran(String input) {
+    final String bersih = input.trim();
+    if (bersih.isEmpty) return null;
+    if (!RegExp(r'^\d+$').hasMatch(bersih)) return null;
+    final int? nilai = int.tryParse(bersih);
+    if (nilai == null || nilai < 1 || nilai > batasMaksimalUrutan) return null;
+    return nilai;
+  }
 
   /// Menghitung jatah durasi air (menit) untuk satu petak sawah secara
   /// proporsional dalam 1 siklus (72 jam) dengan pembulatan kelipatan 15 menit.
@@ -25,10 +57,10 @@ class SubakLogic {
     required double luasAre,
     required double totalLuasAre,
   }) {
-    if (luasAre <= 0) {
+    if (!luasAre.isFinite || luasAre <= 0) {
       throw ArgumentError.value(luasAre, 'luasAre', 'Luas petak harus > 0');
     }
-    if (totalLuasAre <= 0) {
+    if (!totalLuasAre.isFinite || totalLuasAre <= 0) {
       throw ArgumentError.value(
         totalLuasAre,
         'totalLuasAre',
@@ -52,16 +84,34 @@ class SubakLogic {
     required DateTime waktuMulai,
     String? kodeSiklus,
   }) {
-    final List<PetakSawah> petakAktif =
-        daftarPetak.where((p) => p.isAktif && p.luasAre > 0).toList()
-          ..sort((a, b) {
-            final int cmpUrutan = a.urutanGiliran.compareTo(b.urutanGiliran);
-            if (cmpUrutan != 0) return cmpUrutan;
-            return (a.id ?? 0).compareTo(b.id ?? 0);
-          });
+    final Set<int> seenIds = <int>{};
+    final List<PetakSawah> petakAktif = [];
+
+    for (final PetakSawah p in daftarPetak) {
+      if (!p.isAktif || !p.luasAre.isFinite || p.luasAre <= 0) continue;
+      if (p.id != null && !seenIds.add(p.id!)) {
+        throw ArgumentError(
+          'Terdapat duplikasi petak (ID ${p.id}) di dalam satu siklus jadwal',
+        );
+      }
+      petakAktif.add(p);
+    }
+
+    petakAktif.sort((a, b) {
+      final int cmpUrutan = a.urutanGiliran.compareTo(b.urutanGiliran);
+      if (cmpUrutan != 0) return cmpUrutan;
+      return (a.id ?? 0).compareTo(b.id ?? 0);
+    });
 
     if (petakAktif.isEmpty) {
       return const [];
+    }
+
+    if (petakAktif.length > maksimalPetakPerSiklus) {
+      throw StateError(
+        'Jumlah petak aktif (${petakAktif.length}) melebihi kapasitas siklus '
+        '$durasiSiklusJam jam (maksimal $maksimalPetakPerSiklus petak)',
+      );
     }
 
     final double totalLuas = petakAktif.fold<double>(
@@ -78,28 +128,40 @@ class SubakLogic {
         )
         .toList();
 
-    // Penyesuaian selisih pembulatan agar total satu siklus tetap tepat 72 jam.
+    // Penyesuaian selisih pembulatan agar total satu siklus selalu tepat 72 jam
+    // dan tidak ada slot 0/negatif menit (termasuk kondisi banyak petak kecil).
     final int totalDurasi = durasiList.fold<int>(0, (sum, d) => sum + d);
-    final int selisih = durasiSiklusMenit - totalDurasi;
+    int selisih = durasiSiklusMenit - totalDurasi;
 
-    if (selisih != 0) {
+    if (selisih > 0) {
+      durasiList[durasiList.length - 1] += selisih;
+    } else if (selisih < 0) {
       final int idxTerakhir = durasiList.length - 1;
       if (durasiList[idxTerakhir] + selisih >= minimalDurasiMenit) {
         durasiList[idxTerakhir] += selisih;
       } else {
-        int idxTerbesar = 0;
-        for (int i = 1; i < durasiList.length; i++) {
-          if (durasiList[i] > durasiList[idxTerbesar]) {
-            idxTerbesar = i;
+        // Kurangi secara bertahap per interval dari slot berdurasi terbesar
+        // agar setiap slot tetap >= minimalDurasiMenit.
+        while (selisih < 0) {
+          int idxTerbesar = -1;
+          for (int i = 0; i < durasiList.length; i++) {
+            if (durasiList[i] - intervalPembulatanMenit >= minimalDurasiMenit) {
+              if (idxTerbesar == -1 ||
+                  durasiList[i] > durasiList[idxTerbesar]) {
+                idxTerbesar = i;
+              }
+            }
           }
-        }
-        if (durasiList[idxTerbesar] + selisih >= minimalDurasiMenit) {
-          durasiList[idxTerbesar] += selisih;
+          if (idxTerbesar == -1) break;
+          durasiList[idxTerbesar] -= intervalPembulatanMenit;
+          selisih += intervalPembulatanMenit;
         }
       }
     }
 
-    final String kode = kodeSiklus ?? _buatKodeSiklus(waktuMulai);
+    final String kode = (kodeSiklus?.trim().isNotEmpty == true)
+        ? kodeSiklus!.trim()
+        : _buatKodeSiklus(musimTanamId, waktuMulai);
     DateTime cursor = waktuMulai;
     final List<JadwalGiliran> hasil = [];
 
@@ -129,7 +191,7 @@ class SubakLogic {
   /// Menghitung iuran air proporsional (Rp15.000 per 10 are).
   /// Contoh: 35 are -> (35 / 10) * 15.000 = Rp52.500.
   static int hitungIuranPokok(double luasAre) {
-    if (luasAre <= 0) {
+    if (!luasAre.isFinite || luasAre <= 0) {
       throw ArgumentError.value(luasAre, 'luasAre', 'Luas petak harus > 0');
     }
     return ((luasAre / satuanLuasIuranAre) * tarifIuranPerSatuan).round();
@@ -167,6 +229,34 @@ class SubakLogic {
     return jumlahSebelumnya + 1;
   }
 
+  /// Mengurutkan ulang nomor pelanggaran (`1..N`) beserta nominal denda
+  /// progresif untuk satu petak pada musim yang sama (digunakan setelah
+  /// penghapusan pelanggaran di tengah urutan agar denda tetap konsisten).
+  static List<PelanggaranAir> urutkanUlangPelanggaran(
+    List<PelanggaranAir> daftarPetakMusim,
+  ) {
+    final List<PelanggaranAir> terurut =
+        List<PelanggaranAir>.from(daftarPetakMusim)..sort((a, b) {
+          final int cmpTanggal = a.tanggalPelanggaran.compareTo(
+            b.tanggalPelanggaran,
+          );
+          if (cmpTanggal != 0) return cmpTanggal;
+          return (a.id ?? 0).compareTo(b.id ?? 0);
+        });
+
+    final List<PelanggaranAir> hasil = [];
+    for (int i = 0; i < terurut.length; i++) {
+      final int nomorBaru = i + 1;
+      hasil.add(
+        terurut[i].copyWith(
+          pelanggaranKe: nomorBaru,
+          nominalDenda: hitungDendaPelanggaran(nomorBaru),
+        ),
+      );
+    }
+    return hasil;
+  }
+
   /// Memformat durasi menit ke bentuk ringkas Indonesia (mis. "28j 45m", "18j").
   static String formatDurasi(int totalMenit) {
     if (totalMenit < 0) {
@@ -183,9 +273,9 @@ class SubakLogic {
     return '${jam}j ${menit}m';
   }
 
-  static String _buatKodeSiklus(DateTime waktu) {
+  static String _buatKodeSiklus(int musimTanamId, DateTime waktu) {
     String duaDigit(int n) => n.toString().padLeft(2, '0');
-    return 'SIKLUS-${waktu.year}${duaDigit(waktu.month)}${duaDigit(waktu.day)}-'
-        '${duaDigit(waktu.hour)}${duaDigit(waktu.minute)}';
+    return 'SIKLUS-M$musimTanamId-${waktu.year}${duaDigit(waktu.month)}'
+        '${duaDigit(waktu.day)}-${duaDigit(waktu.hour)}${duaDigit(waktu.minute)}';
   }
 }

@@ -117,29 +117,36 @@ class _PetakListScreenState extends State<PetakListScreen> {
                       ),
                     ),
                     const SizedBox(height: 8),
-                    Row(
-                      children: [
-                        ChoiceChip(
-                          label: Text('Semua (${provider.daftarPetak.length})'),
-                          selected: _filter == _FilterPetak.semua,
-                          onSelected: (_) =>
-                              setState(() => _filter = _FilterPetak.semua),
-                        ),
-                        const SizedBox(width: 8),
-                        ChoiceChip(
-                          label: Text('Aktif (${provider.petakAktif.length})'),
-                          selected: _filter == _FilterPetak.aktif,
-                          onSelected: (_) =>
-                              setState(() => _filter = _FilterPetak.aktif),
-                        ),
-                        const SizedBox(width: 8),
-                        ChoiceChip(
-                          label: const Text('Nonaktif'),
-                          selected: _filter == _FilterPetak.nonaktif,
-                          onSelected: (_) =>
-                              setState(() => _filter = _FilterPetak.nonaktif),
-                        ),
-                      ],
+                    Align(
+                      alignment: Alignment.centerLeft,
+                      child: Wrap(
+                        spacing: 8,
+                        runSpacing: 4,
+                        children: [
+                          ChoiceChip(
+                            label: Text(
+                              'Semua (${provider.daftarPetak.length})',
+                            ),
+                            selected: _filter == _FilterPetak.semua,
+                            onSelected: (_) =>
+                                setState(() => _filter = _FilterPetak.semua),
+                          ),
+                          ChoiceChip(
+                            label: Text(
+                              'Aktif (${provider.petakAktif.length})',
+                            ),
+                            selected: _filter == _FilterPetak.aktif,
+                            onSelected: (_) =>
+                                setState(() => _filter = _FilterPetak.aktif),
+                          ),
+                          ChoiceChip(
+                            label: const Text('Nonaktif'),
+                            selected: _filter == _FilterPetak.nonaktif,
+                            onSelected: (_) =>
+                                setState(() => _filter = _FilterPetak.nonaktif),
+                          ),
+                        ],
+                      ),
                     ),
                   ],
                 ),
@@ -216,14 +223,22 @@ class _PetakListScreenState extends State<PetakListScreen> {
       },
     );
 
-    if (setuju == true && petak.id != null && context.mounted) {
-      await context.read<SubakProvider>().hapusPetak(petak.id!);
-      if (context.mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            content: Text('Petak "${petak.namaPetak}" berhasil dihapus'),
-          ),
-        );
+    if (setuju == true && petak.id != null && mounted && context.mounted) {
+      try {
+        await context.read<SubakProvider>().hapusPetak(petak.id!);
+        if (mounted && context.mounted) {
+          ScaffoldMessenger.of(context).showSnackBar(
+            SnackBar(
+              content: Text('Petak "${petak.namaPetak}" berhasil dihapus'),
+            ),
+          );
+        }
+      } catch (e) {
+        if (mounted && context.mounted) {
+          ScaffoldMessenger.of(
+            context,
+          ).showSnackBar(SnackBar(content: Text('Gagal menghapus petak: $e')));
+        }
       }
     }
   }
@@ -287,11 +302,15 @@ class _PetakCard extends StatelessWidget {
                       children: [
                         Text(
                           petak.namaPetak,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
                           style: Theme.of(context).textTheme.titleMedium
                               ?.copyWith(fontWeight: FontWeight.w600),
                         ),
                         Text(
                           '${petak.namaPetani} • ${petak.blokTempek}',
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
                           style: Theme.of(context).textTheme.bodySmall
                               ?.copyWith(color: scheme.onSurfaceVariant),
                         ),

@@ -88,6 +88,8 @@ class DashboardScreen extends StatelessWidget {
                               ),
                               Text(
                                 musim?.namaMusim ?? 'Belum ada musim',
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
                                 style: Theme.of(context).textTheme.titleMedium
                                     ?.copyWith(
                                       fontWeight: FontWeight.bold,
@@ -230,6 +232,8 @@ class DashboardScreen extends StatelessWidget {
                             Text(
                               '${petakSorotan?.namaPetak ?? 'Petak #${jadwalSorotan.petakId}'} '
                               '• ${petakSorotan?.namaPetani ?? '-'}',
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
                               style: Theme.of(context).textTheme.titleMedium
                                   ?.copyWith(fontWeight: FontWeight.w600),
                             ),

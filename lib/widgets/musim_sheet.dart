@@ -3,6 +3,7 @@ import 'package:provider/provider.dart';
 
 import '../models/musim_tanam.dart';
 import '../providers/subak_provider.dart';
+import '../services/subak_repository.dart';
 import 'formatters.dart';
 
 Future<void> tampilkanSheetMusimTanam(BuildContext context) async {
@@ -16,18 +17,31 @@ Future<void> tampilkanSheetMusimTanam(BuildContext context) async {
   );
 }
 
-class _MusimTanamSheet extends StatelessWidget {
+class _MusimTanamSheet extends StatefulWidget {
   const _MusimTanamSheet();
+
+  @override
+  State<_MusimTanamSheet> createState() => _MusimTanamSheetState();
+}
+
+class _MusimTanamSheetState extends State<_MusimTanamSheet> {
+  bool _sedangProses = false;
 
   @override
   Widget build(BuildContext context) {
     final SubakProvider provider = context.watch<SubakProvider>();
     final List<MusimTanam> daftarMusim = provider.daftarMusim;
     final int? aktifId = provider.musimAktif?.id;
+    final ColorScheme scheme = Theme.of(context).colorScheme;
 
     return SafeArea(
       child: Padding(
-        padding: const EdgeInsets.fromLTRB(16, 0, 16, 24),
+        padding: EdgeInsets.fromLTRB(
+          16,
+          0,
+          16,
+          24 + MediaQuery.of(context).viewInsets.bottom,
+        ),
         child: Column(
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.start,
@@ -37,13 +51,18 @@ class _MusimTanamSheet extends StatelessWidget {
                 Expanded(
                   child: Text(
                     'Kelola Musim Tanam',
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
                     style: Theme.of(context).textTheme.titleLarge
                         ?.copyWith(fontWeight: FontWeight.bold),
                   ),
                 ),
+                const SizedBox(width: 8),
                 FilledButton.tonalIcon(
                   key: const Key('btn_tambah_musim_baru'),
-                  onPressed: () => _tampilkanDialogTambahMusim(context),
+                  onPressed: _sedangProses
+                      ? null
+                      : () => _tampilkanDialogTambahMusim(context),
                   icon: const Icon(Icons.add),
                   label: const Text('Musim Baru'),
                 ),
@@ -53,9 +72,8 @@ class _MusimTanamSheet extends StatelessWidget {
             Text(
               'Mengganti atau menambah musim tanam baru otomatis mereset '
               'hitungan pelanggaran ke-1 (Rp50.000) untuk musim tersebut.',
-              style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                color: Theme.of(context).colorScheme.onSurfaceVariant,
-              ),
+              style: Theme.of(context).textTheme.bodySmall
+                  ?.copyWith(color: scheme.onSurfaceVariant),
             ),
             const SizedBox(height: 12),
             ConstrainedBox(
@@ -72,50 +90,51 @@ class _MusimTanamSheet extends StatelessWidget {
                       borderRadius: BorderRadius.circular(12),
                       side: BorderSide(
                         color: isSelected
-                            ? Theme.of(context).colorScheme.primary
-                            : Theme.of(context).colorScheme.outlineVariant,
+                            ? scheme.primary
+                            : scheme.outlineVariant,
                       ),
                     ),
                     tileColor: isSelected
-                        ? Theme.of(context).colorScheme.primaryContainer
-                              .withValues(alpha: 0.4)
+                        ? scheme.primaryContainer.withValues(alpha: 0.4)
                         : null,
                     leading: Icon(
                       isSelected
                           ? Icons.check_circle
                           : Icons.radio_button_unchecked,
-                      color: isSelected
-                          ? Theme.of(context).colorScheme.primary
-                          : Theme.of(context).colorScheme.outline,
+                      color: isSelected ? scheme.primary : scheme.outline,
                     ),
                     title: Text(
                       musim.namaMusim,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
                       style: const TextStyle(fontWeight: FontWeight.w600),
                     ),
                     subtitle: Text(
                       'Mulai ${SubakFormatters.tanggal(musim.tanggalMulai)}'
                       '${musim.catatan != null ? ' • ${musim.catatan}' : ''}',
+                      maxLines: 2,
+                      overflow: TextOverflow.ellipsis,
                     ),
-                    trailing: isSelected
-                        ? const Chip(label: Text('Aktif'))
-                        : null,
-                    onTap: () async {
-                      if (musim.id != null && !isSelected) {
-                        await context.read<SubakProvider>().pilihMusimAktif(
-                          musim.id!,
-                        );
-                        if (context.mounted) {
-                          Navigator.pop(context);
-                          ScaffoldMessenger.of(context).showSnackBar(
-                            SnackBar(
-                              content: Text(
-                                'Musim aktif diubah ke ${musim.namaMusim}',
-                              ),
+                    trailing: Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        if (isSelected) const Chip(label: Text('Aktif')),
+                        if (daftarMusim.length > 1)
+                          IconButton(
+                            tooltip: 'Hapus musim tanam',
+                            onPressed: _sedangProses
+                                ? null
+                                : () => _konfirmasiHapusMusim(context, musim),
+                            icon: Icon(
+                              Icons.delete_outline,
+                              color: scheme.error,
                             ),
-                          );
-                        }
-                      }
-                    },
+                          ),
+                      ],
+                    ),
+                    onTap: _sedangProses
+                        ? null
+                        : () => _pilihMusim(context, musim, isSelected),
                   );
                 },
               ),
@@ -126,7 +145,92 @@ class _MusimTanamSheet extends StatelessWidget {
     );
   }
 
+  Future<void> _pilihMusim(
+    BuildContext context,
+    MusimTanam musim,
+    bool isSelected,
+  ) async {
+    if (musim.id == null || isSelected || _sedangProses) return;
+    setState(() => _sedangProses = true);
+    try {
+      await context.read<SubakProvider>().pilihMusimAktif(musim.id!);
+      if (mounted && context.mounted) {
+        Navigator.pop(context);
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text('Musim aktif diubah ke ${musim.namaMusim}')),
+        );
+      }
+    } catch (e) {
+      if (mounted && context.mounted) {
+        ScaffoldMessenger.of(context)
+            .showSnackBar(SnackBar(content: Text('Gagal mengganti musim: $e')));
+      }
+    } finally {
+      if (mounted) setState(() => _sedangProses = false);
+    }
+  }
+
+  Future<void> _konfirmasiHapusMusim(
+    BuildContext context,
+    MusimTanam musim,
+  ) async {
+    if (musim.id == null || _sedangProses) return;
+    final bool? setuju = await showDialog<bool>(
+      context: context,
+      builder: (BuildContext dialogContext) {
+        return AlertDialog(
+          title: const Text('Hapus Musim Tanam?'),
+          content: Text(
+            'Musim "${musim.namaMusim}" beserta jadwal, iuran, dan pelanggaran '
+            'di musim tersebut akan dihapus permanen.'
+            '${musim.isAktif ? ' Musim aktif akan otomatis dipindahkan ke musim lain.' : ''}',
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(dialogContext, false),
+              child: const Text('Batal'),
+            ),
+            FilledButton(
+              style: FilledButton.styleFrom(
+                backgroundColor: Theme.of(context).colorScheme.error,
+                foregroundColor: Theme.of(context).colorScheme.onError,
+              ),
+              onPressed: () => Navigator.pop(dialogContext, true),
+              child: const Text('Hapus'),
+            ),
+          ],
+        );
+      },
+    );
+
+    if (setuju != true || !mounted || !context.mounted) return;
+    setState(() => _sedangProses = true);
+    try {
+      await context.read<SubakProvider>().hapusMusimTanam(musim.id!);
+      if (mounted && context.mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text('Musim "${musim.namaMusim}" berhasil dihapus'),
+          ),
+        );
+      }
+    } on MusimAktifException catch (e) {
+      if (mounted && context.mounted) {
+        ScaffoldMessenger.of(context)
+            .showSnackBar(SnackBar(content: Text(e.message)));
+      }
+    } catch (e) {
+      if (mounted && context.mounted) {
+        ScaffoldMessenger.of(context)
+            .showSnackBar(SnackBar(content: Text('Gagal menghapus musim: $e')));
+      }
+    } finally {
+      if (mounted) setState(() => _sedangProses = false);
+    }
+  }
+
   Future<void> _tampilkanDialogTambahMusim(BuildContext context) async {
+    final SubakProvider provider = context.read<SubakProvider>();
     final GlobalKey<FormState> formKey = GlobalKey<FormState>();
     final TextEditingController namaController = TextEditingController();
     final TextEditingController catatanController = TextEditingController();
@@ -139,53 +243,63 @@ class _MusimTanamSheet extends StatelessWidget {
           builder: (BuildContext context, StateSetter setDialogState) {
             return AlertDialog(
               title: const Text('Tambah Musim Tanam Baru'),
-              content: Form(
-                key: formKey,
-                child: Column(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    TextFormField(
-                      key: const Key('field_nama_musim'),
-                      controller: namaController,
-                      decoration: const InputDecoration(
-                        labelText: 'Nama Musim Tanam',
-                        hintText: 'Contoh: MT II 2026 (Gadu)',
-                        border: OutlineInputBorder(),
+              content: SingleChildScrollView(
+                child: Form(
+                  key: formKey,
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      TextFormField(
+                        key: const Key('field_nama_musim'),
+                        controller: namaController,
+                        maxLength: 60,
+                        decoration: const InputDecoration(
+                          labelText: 'Nama Musim Tanam',
+                          hintText: 'Contoh: MT II 2026 (Gadu)',
+                          border: OutlineInputBorder(),
+                          counterText: '',
+                        ),
+                        validator: (String? value) {
+                          final String bersih = value?.trim() ?? '';
+                          if (bersih.isEmpty) {
+                            return 'Nama musim tanam wajib diisi';
+                          }
+                          if (provider.isNamaMusimDipakai(bersih)) {
+                            return 'Nama musim tanam "$bersih" sudah ada';
+                          }
+                          return null;
+                        },
                       ),
-                      validator: (String? value) {
-                        if (value == null || value.trim().isEmpty) {
-                          return 'Nama musim tanam wajib diisi';
-                        }
-                        return null;
-                      },
-                    ),
-                    const SizedBox(height: 12),
-                    ListTile(
-                      contentPadding: EdgeInsets.zero,
-                      title: const Text('Tanggal Mulai'),
-                      subtitle: Text(SubakFormatters.tanggal(tanggalMulai)),
-                      trailing: const Icon(Icons.calendar_today),
-                      onTap: () async {
-                        final DateTime? picked = await showDatePicker(
-                          context: context,
-                          initialDate: tanggalMulai,
-                          firstDate: DateTime(2020),
-                          lastDate: DateTime(2035),
-                        );
-                        if (picked != null) {
-                          setDialogState(() => tanggalMulai = picked);
-                        }
-                      },
-                    ),
-                    const SizedBox(height: 8),
-                    TextFormField(
-                      controller: catatanController,
-                      decoration: const InputDecoration(
-                        labelText: 'Catatan (opsional)',
-                        border: OutlineInputBorder(),
+                      const SizedBox(height: 12),
+                      ListTile(
+                        contentPadding: EdgeInsets.zero,
+                        title: const Text('Tanggal Mulai'),
+                        subtitle: Text(SubakFormatters.tanggal(tanggalMulai)),
+                        trailing: const Icon(Icons.calendar_today),
+                        onTap: () async {
+                          final DateTime? picked = await showDatePicker(
+                            context: context,
+                            initialDate: tanggalMulai,
+                            firstDate: DateTime(2020),
+                            lastDate: DateTime(2035),
+                          );
+                          if (picked != null) {
+                            setDialogState(() => tanggalMulai = picked);
+                          }
+                        },
                       ),
-                    ),
-                  ],
+                      const SizedBox(height: 8),
+                      TextFormField(
+                        controller: catatanController,
+                        maxLength: 150,
+                        decoration: const InputDecoration(
+                          labelText: 'Catatan (opsional)',
+                          border: OutlineInputBorder(),
+                          counterText: '',
+                        ),
+                      ),
+                    ],
+                  ),
                 ),
               ),
               actions: [
@@ -209,25 +323,41 @@ class _MusimTanamSheet extends StatelessWidget {
       },
     );
 
-    if (simpan == true && context.mounted) {
-      await context.read<SubakProvider>().tambahMusimTanam(
-        namaMusim: namaController.text,
+    final String namaBersih = namaController.text.trim();
+    final String catatanBersih = catatanController.text.trim();
+    namaController.dispose();
+    catatanController.dispose();
+
+    if (simpan != true || !mounted || !context.mounted) return;
+    setState(() => _sedangProses = true);
+    try {
+      await provider.tambahMusimTanam(
+        namaMusim: namaBersih,
         tanggalMulai: tanggalMulai,
-        catatan: catatanController.text,
+        catatan: catatanBersih,
       );
-      if (context.mounted) {
+      if (mounted && context.mounted) {
         Navigator.pop(context);
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
             content: Text(
-              'Musim "${namaController.text.trim()}" diaktifkan (denda direset)',
+              'Musim "$namaBersih" diaktifkan (denda direset ke-1)',
             ),
           ),
         );
       }
+    } on DuplicateDataException catch (e) {
+      if (mounted && context.mounted) {
+        ScaffoldMessenger.of(context)
+            .showSnackBar(SnackBar(content: Text(e.message)));
+      }
+    } catch (e) {
+      if (mounted && context.mounted) {
+        ScaffoldMessenger.of(context)
+            .showSnackBar(SnackBar(content: Text('Gagal menambah musim: $e')));
+      }
+    } finally {
+      if (mounted) setState(() => _sedangProses = false);
     }
-
-    namaController.dispose();
-    catatanController.dispose();
   }
 }

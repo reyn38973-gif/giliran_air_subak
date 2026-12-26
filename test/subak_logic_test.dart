@@ -117,6 +117,74 @@ void main() {
       expect(jadwal[0].durasiMenit, 2160);
       expect(jadwal[1].durasiMenit, 2160);
     });
+
+    test('Kondisi ekstrem: 1 petak aktif mendapat 72 jam penuh', () {
+      final List<JadwalGiliran> jadwal = SubakLogic.buatJadwalSiklus(
+        daftarPetak: [
+          _buatPetak(id: 1, nama: 'Tunggal', luasAre: 35, urutan: 1),
+        ],
+        musimTanamId: 1,
+        waktuMulai: DateTime(2026, 5, 1, 6, 0),
+      );
+      expect(jadwal.length, 1);
+      expect(jadwal.first.durasiMenit, 4320);
+      expect(SubakLogic.formatDurasi(jadwal.first.durasiMenit), '72j');
+    });
+
+    test('Kondisi ekstrem: banyak petak kecil tetap total 72 jam dan tiap slot >= 15 mnt', () {
+      final List<PetakSawah> banyakPetak = List<PetakSawah>.generate(
+        50,
+        (int i) => _buatPetak(
+          id: i + 1,
+          nama: 'Petak ${i + 1}',
+          luasAre: i == 0 ? 500 : 1,
+          urutan: i + 1,
+        ),
+      );
+
+      final List<JadwalGiliran> jadwal = SubakLogic.buatJadwalSiklus(
+        daftarPetak: banyakPetak,
+        musimTanamId: 1,
+        waktuMulai: DateTime(2026, 5, 1, 6, 0),
+      );
+
+      expect(jadwal.length, 50);
+      int total = 0;
+      for (final JadwalGiliran slot in jadwal) {
+        expect(slot.durasiMenit, greaterThanOrEqualTo(15));
+        expect(slot.durasiMenit % 15, 0);
+        total += slot.durasiMenit;
+      }
+      expect(total, SubakLogic.durasiSiklusMenit);
+    });
+
+    test('Melempar error bila ada petak ID duplikat atau melebihi kapasitas siklus', () {
+      expect(
+        () => SubakLogic.buatJadwalSiklus(
+          daftarPetak: [
+            _buatPetak(id: 1, nama: 'A', luasAre: 10, urutan: 1),
+            _buatPetak(id: 1, nama: 'A Duplikat', luasAre: 10, urutan: 2),
+          ],
+          musimTanamId: 1,
+          waktuMulai: DateTime(2026, 5, 1),
+        ),
+        throwsArgumentError,
+      );
+
+      final List<PetakSawah> terlaluBanyak = List<PetakSawah>.generate(
+        289,
+        (int i) =>
+            _buatPetak(id: i + 1, nama: 'P$i', luasAre: 1, urutan: i + 1),
+      );
+      expect(
+        () => SubakLogic.buatJadwalSiklus(
+          daftarPetak: terlaluBanyak,
+          musimTanamId: 1,
+          waktuMulai: DateTime(2026, 5, 1),
+        ),
+        throwsStateError,
+      );
+    });
   });
 
   group('SubakLogic — Iuran Air Proporsional (Rp15.000 per 10 are)', () {
@@ -186,10 +254,44 @@ void main() {
       expect(diMusimBaru, 1);
       expect(SubakLogic.hitungDendaPelanggaran(diMusimBaru), 50000);
     });
+
+    test(
+      'urutkanUlangPelanggaran merapikan nomor & denda setelah hapus tengah',
+      () {
+        final List<PelanggaranAir> tersisa = [
+          PelanggaranAir(
+            id: 1,
+            musimTanamId: 1,
+            petakId: 7,
+            pelanggaranKe: 1,
+            nominalDenda: 50000,
+            jenisPelanggaran: 'Pertama',
+            tanggalPelanggaran: DateTime(2026, 5, 2),
+          ),
+          PelanggaranAir(
+            id: 3,
+            musimTanamId: 1,
+            petakId: 7,
+            pelanggaranKe: 3,
+            nominalDenda: 200000,
+            jenisPelanggaran: 'Ketiga jadi kedua',
+            tanggalPelanggaran: DateTime(2026, 5, 9),
+          ),
+        ];
+
+        final List<PelanggaranAir> hasil = SubakLogic.urutkanUlangPelanggaran(
+          tersisa,
+        );
+        expect(hasil[0].pelanggaranKe, 1);
+        expect(hasil[0].nominalDenda, 50000);
+        expect(hasil[1].pelanggaranKe, 2);
+        expect(hasil[1].nominalDenda, 100000);
+      },
+    );
   });
 
-  group('SubakLogic — Validasi Input Tidak Valid', () {
-    test('Melempar ArgumentError untuk luas/pelanggaran tidak valid', () {
+  group('SubakLogic — Validasi Input & Parsing Angka', () {
+    test('Melempar ArgumentError untuk luas/pelanggaran tidak valid termasuk NaN/Infinity', () {
       expect(
         () => SubakLogic.hitungDurasiMenit(luasAre: 0, totalLuasAre: 100),
         throwsArgumentError,
@@ -198,7 +300,29 @@ void main() {
         () => SubakLogic.hitungDurasiMenit(luasAre: 10, totalLuasAre: -5),
         throwsArgumentError,
       );
+      expect(
+        () => SubakLogic.hitungDurasiMenit(
+          luasAre: double.nan,
+          totalLuasAre: 100,
+        ),
+        throwsArgumentError,
+      );
+      expect(
+        () => SubakLogic.hitungDurasiMenit(
+          luasAre: 10,
+          totalLuasAre: double.infinity,
+        ),
+        throwsArgumentError,
+      );
       expect(() => SubakLogic.hitungIuranPokok(0), throwsArgumentError);
+      expect(
+        () => SubakLogic.hitungIuranPokok(double.nan),
+        throwsArgumentError,
+      );
+      expect(
+        () => SubakLogic.hitungIuranPokok(double.infinity),
+        throwsArgumentError,
+      );
       expect(() => SubakLogic.hitungDendaPelanggaran(-1), throwsArgumentError);
       expect(
         SubakLogic.buatJadwalSiklus(
@@ -208,6 +332,26 @@ void main() {
         ),
         isEmpty,
       );
+    });
+
+    test('parseLuasAre & parseUrutanGiliran mendukung koma/titik dan menolak input buruk', () {
+      expect(SubakLogic.parseLuasAre('35'), 35.0);
+      expect(SubakLogic.parseLuasAre(' 12,5 '), 12.5);
+      expect(SubakLogic.parseLuasAre('12.5'), 12.5);
+      expect(SubakLogic.parseLuasAre('   '), isNull);
+      expect(SubakLogic.parseLuasAre('0'), isNull);
+      expect(SubakLogic.parseLuasAre('-5'), isNull);
+      expect(SubakLogic.parseLuasAre('NaN'), isNull);
+      expect(SubakLogic.parseLuasAre('Infinity'), isNull);
+      expect(SubakLogic.parseLuasAre('12a'), isNull);
+      expect(SubakLogic.parseLuasAre('10001'), isNull);
+
+      expect(SubakLogic.parseUrutanGiliran('1'), 1);
+      expect(SubakLogic.parseUrutanGiliran(' 25 '), 25);
+      expect(SubakLogic.parseUrutanGiliran('0'), isNull);
+      expect(SubakLogic.parseUrutanGiliran('-1'), isNull);
+      expect(SubakLogic.parseUrutanGiliran('1.5'), isNull);
+      expect(SubakLogic.parseUrutanGiliran('abc'), isNull);
     });
   });
 }

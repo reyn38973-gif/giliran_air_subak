@@ -55,127 +55,156 @@ class _PelanggaranFormScreenState extends State<PelanggaranFormScreen> {
       appBar: AppBar(title: const Text('Catat Pelanggaran Air')),
       body: Form(
         key: _formKey,
-        child: ListView(
+        child: SingleChildScrollView(
           padding: const EdgeInsets.all(16),
-          children: [
-            DropdownButtonFormField<int>(
-              key: const Key('dropdown_petak_pelanggaran'),
-              value: _selectedPetakId,
-              decoration: const InputDecoration(
-                labelText: 'Pilih Petak Sawah',
-                border: OutlineInputBorder(),
-              ),
-              items: daftarPetak
-                  .where((p) => p.id != null)
-                  .map(
-                    (p) => DropdownMenuItem<int>(
-                      value: p.id,
-                      child: Text('${p.namaPetak} — ${p.namaPetani}'),
-                    ),
-                  )
-                  .toList(),
-              onChanged: (int? val) => setState(() => _selectedPetakId = val),
-              validator: (int? val) {
-                if (val == null) return 'Petak sawah wajib dipilih';
-                return null;
-              },
-            ),
-            const SizedBox(height: 14),
-            Card(
-              elevation: 0,
-              color: scheme.errorContainer.withValues(alpha: 0.6),
-              child: Padding(
-                padding: const EdgeInsets.all(14),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      'Musim Aktif: ${provider.musimAktif?.namaMusim ?? '-'}',
-                      style: Theme.of(context).textTheme.labelMedium,
-                    ),
-                    const SizedBox(height: 4),
-                    Text(
-                      'Pelanggaran ke-$pelanggaranKe pada musim ini',
-                      style: const TextStyle(fontWeight: FontWeight.w600),
-                    ),
-                    const SizedBox(height: 4),
-                    Text(
-                      'Nominal Denda: ${SubakFormatters.rupiah(nominalDenda)}',
-                      style: Theme.of(context).textTheme.titleLarge?.copyWith(
-                        fontWeight: FontWeight.bold,
-                        color: scheme.error,
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              DropdownButtonFormField<int>(
+                key: const Key('dropdown_petak_pelanggaran'),
+                value: _selectedPetakId,
+                isExpanded: true,
+                decoration: const InputDecoration(
+                  labelText: 'Pilih Petak Sawah',
+                  border: OutlineInputBorder(),
+                ),
+                items: daftarPetak
+                    .where((p) => p.id != null)
+                    .map(
+                      (p) => DropdownMenuItem<int>(
+                        value: p.id,
+                        child: Text(
+                          '${p.namaPetak} — ${p.namaPetani}',
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                        ),
                       ),
-                    ),
-                    const SizedBox(height: 4),
-                    Text(
-                      'Aturan: ke-1 Rp50.000, lalu 2x lipat tiap pelanggaran '
-                      'berikutnya (reset otomatis saat ganti musim).',
-                      style: Theme.of(context).textTheme.bodySmall,
-                    ),
-                  ],
+                    )
+                    .toList(),
+                onChanged: _sedangMenyimpan
+                    ? null
+                    : (int? val) => setState(() => _selectedPetakId = val),
+                validator: (int? val) {
+                  if (val == null) return 'Petak sawah wajib dipilih';
+                  return null;
+                },
+              ),
+              const SizedBox(height: 14),
+              Card(
+                elevation: 0,
+                color: scheme.errorContainer.withValues(alpha: 0.6),
+                child: Padding(
+                  padding: const EdgeInsets.all(14),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        'Musim Aktif: ${provider.musimAktif?.namaMusim ?? '-'}',
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: Theme.of(context).textTheme.labelMedium,
+                      ),
+                      const SizedBox(height: 4),
+                      Text(
+                        'Pelanggaran ke-$pelanggaranKe pada musim ini',
+                        style: const TextStyle(fontWeight: FontWeight.w600),
+                      ),
+                      const SizedBox(height: 4),
+                      Text(
+                        'Nominal Denda: ${SubakFormatters.rupiah(nominalDenda)}',
+                        style: Theme.of(context).textTheme.titleLarge?.copyWith(
+                          fontWeight: FontWeight.bold,
+                          color: scheme.error,
+                        ),
+                      ),
+                      const SizedBox(height: 4),
+                      Text(
+                        'Aturan: ke-1 Rp50.000, lalu 2x lipat tiap pelanggaran '
+                        'berikutnya (reset otomatis saat ganti musim).',
+                        style: Theme.of(context).textTheme.bodySmall,
+                      ),
+                    ],
+                  ),
                 ),
               ),
-            ),
-            const SizedBox(height: 14),
-            TextFormField(
-              key: const Key('field_jenis_pelanggaran'),
-              controller: _jenisController,
-              maxLines: 2,
-              decoration: const InputDecoration(
-                labelText: 'Jenis / Deskripsi Pelanggaran',
-                border: OutlineInputBorder(),
+              const SizedBox(height: 14),
+              TextFormField(
+                key: const Key('field_jenis_pelanggaran'),
+                controller: _jenisController,
+                maxLines: 2,
+                maxLength: 150,
+                decoration: const InputDecoration(
+                  labelText: 'Jenis / Deskripsi Pelanggaran',
+                  border: OutlineInputBorder(),
+                  counterText: '',
+                ),
+                validator: (String? value) {
+                  final String bersih = value?.trim() ?? '';
+                  if (bersih.isEmpty) {
+                    return 'Deskripsi pelanggaran wajib diisi';
+                  }
+                  if (bersih.length < 3) {
+                    return 'Deskripsi pelanggaran minimal 3 karakter';
+                  }
+                  return null;
+                },
               ),
-              validator: (String? value) {
-                if (value == null || value.trim().isEmpty) {
-                  return 'Deskripsi pelanggaran wajib diisi';
-                }
-                return null;
-              },
-            ),
-            const SizedBox(height: 14),
-            ListTile(
-              shape: RoundedRectangleBorder(
-                borderRadius: BorderRadius.circular(12),
-                side: BorderSide(color: scheme.outlineVariant),
+              const SizedBox(height: 14),
+              ListTile(
+                shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(12),
+                  side: BorderSide(color: scheme.outlineVariant),
+                ),
+                title: const Text('Tanggal Pelanggaran'),
+                subtitle: Text(SubakFormatters.tanggal(_tanggalPelanggaran)),
+                trailing: const Icon(Icons.calendar_today),
+                onTap: _sedangMenyimpan
+                    ? null
+                    : () async {
+                        final DateTime? picked = await showDatePicker(
+                          context: context,
+                          initialDate: _tanggalPelanggaran,
+                          firstDate: DateTime(2020),
+                          lastDate: DateTime(2035),
+                        );
+                        if (picked != null && mounted) {
+                          setState(() => _tanggalPelanggaran = picked);
+                        }
+                      },
               ),
-              title: const Text('Tanggal Pelanggaran'),
-              subtitle: Text(SubakFormatters.tanggal(_tanggalPelanggaran)),
-              trailing: const Icon(Icons.calendar_today),
-              onTap: () async {
-                final DateTime? picked = await showDatePicker(
-                  context: context,
-                  initialDate: _tanggalPelanggaran,
-                  firstDate: DateTime(2020),
-                  lastDate: DateTime(2035),
-                );
-                if (picked != null) {
-                  setState(() => _tanggalPelanggaran = picked);
-                }
-              },
-            ),
-            const SizedBox(height: 14),
-            TextFormField(
-              controller: _catatanController,
-              maxLines: 2,
-              decoration: const InputDecoration(
-                labelText: 'Catatan (opsional)',
-                border: OutlineInputBorder(),
+              const SizedBox(height: 14),
+              TextFormField(
+                controller: _catatanController,
+                maxLines: 2,
+                maxLength: 200,
+                decoration: const InputDecoration(
+                  labelText: 'Catatan (opsional)',
+                  border: OutlineInputBorder(),
+                  counterText: '',
+                ),
               ),
-            ),
-            const SizedBox(height: 24),
-            FilledButton.icon(
-              key: const Key('btn_simpan_pelanggaran'),
-              onPressed: _sedangMenyimpan ? null : _simpan,
-              icon: const Icon(Icons.save),
-              label: const Text('Simpan Pelanggaran'),
-            ),
-          ],
+              const SizedBox(height: 24),
+              FilledButton.icon(
+                key: const Key('btn_simpan_pelanggaran'),
+                onPressed: _sedangMenyimpan ? null : _simpan,
+                icon: _sedangMenyimpan
+                    ? const SizedBox(
+                        width: 18,
+                        height: 18,
+                        child: CircularProgressIndicator(strokeWidth: 2),
+                      )
+                    : const Icon(Icons.save),
+                label: const Text('Simpan Pelanggaran'),
+              ),
+            ],
+          ),
         ),
       ),
     );
   }
 
   Future<void> _simpan() async {
+    if (_sedangMenyimpan) return;
     if (_formKey.currentState?.validate() != true) return;
     if (_selectedPetakId == null) return;
 
@@ -183,15 +212,21 @@ class _PelanggaranFormScreenState extends State<PelanggaranFormScreen> {
     try {
       await context.read<SubakProvider>().catatPelanggaran(
         petakId: _selectedPetakId!,
-        jenisPelanggaran: _jenisController.text,
+        jenisPelanggaran: _jenisController.text.trim(),
         tanggalPelanggaran: _tanggalPelanggaran,
-        catatan: _catatanController.text,
+        catatan: _catatanController.text.trim(),
       );
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
           const SnackBar(content: Text('Pelanggaran air berhasil dicatat')),
         );
         Navigator.pop(context);
+      }
+    } catch (e) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text('Gagal mencatat pelanggaran: $e')),
+        );
       }
     } finally {
       if (mounted) setState(() => _sedangMenyimpan = false);

@@ -16,6 +16,7 @@ class SubakProvider extends ChangeNotifier {
   final SubakRepository _repository;
 
   bool _isLoading = false;
+  bool _sedangCatatPelanggaran = false;
   String? _errorMessage;
 
   List<MusimTanam> _daftarMusim = [];
@@ -135,23 +136,44 @@ class SubakProvider extends ChangeNotifier {
 
   // ==================== MUSIM TANAM ====================
 
+  /// Mengecek apakah nama musim sudah dipakai (TRIM + tidak peka huruf besar/kecil).
+  bool isNamaMusimDipakai(String namaMusim, {int? abaikanMusimId}) {
+    final String target = SubakLogic.normalisasiTeks(namaMusim);
+    if (target.isEmpty) return false;
+    return _daftarMusim.any(
+      (MusimTanam m) =>
+          SubakLogic.normalisasiTeks(m.namaMusim) == target &&
+          (abaikanMusimId == null || m.id != abaikanMusimId),
+    );
+  }
+
   Future<void> tambahMusimTanam({
     required String namaMusim,
     required DateTime tanggalMulai,
     String? catatan,
     bool aktifkanLangsung = true,
   }) async {
+    final String namaBersih = namaMusim.trim();
+    if (namaBersih.isEmpty) {
+      throw ArgumentError('Nama musim tanam wajib diisi');
+    }
+    if (isNamaMusimDipakai(namaBersih)) {
+      throw DuplicateMusimException(namaBersih);
+    }
+
     try {
       _errorMessage = null;
       await _repository.insertMusimTanam(
         MusimTanam(
-          namaMusim: namaMusim.trim(),
+          namaMusim: namaBersih,
           tanggalMulai: tanggalMulai,
           isAktif: aktifkanLangsung,
           catatan: catatan?.trim().isEmpty == true ? null : catatan?.trim(),
         ),
       );
       await loadAllData();
+    } on DuplicateDataException {
+      rethrow;
     } catch (e) {
       _errorMessage = 'Gagal menambah musim tanam: $e';
       notifyListeners();
@@ -171,7 +193,38 @@ class SubakProvider extends ChangeNotifier {
     }
   }
 
+  Future<void> hapusMusimTanam(int musimId) async {
+    if (_daftarMusim.length <= 1) {
+      throw const MusimAktifException(
+        'Tidak dapat menghapus satu-satunya musim tanam yang tersedia',
+      );
+    }
+    try {
+      _errorMessage = null;
+      await _repository.deleteMusimTanam(musimId);
+      await loadAllData();
+    } on MusimAktifException {
+      rethrow;
+    } catch (e) {
+      _errorMessage = 'Gagal menghapus musim tanam: $e';
+      notifyListeners();
+      rethrow;
+    }
+  }
+
   // ==================== PETAK SAWAH ====================
+
+  /// Mengecek apakah [namaPetak] sudah dipakai petak lain (TRIM + case-insensitive).
+  /// Saat mode edit, isi [abaikanPetakId] dengan ID petak yang sedang diedit.
+  bool isNamaPetakDipakai(String namaPetak, {int? abaikanPetakId}) {
+    final String target = SubakLogic.normalisasiTeks(namaPetak);
+    if (target.isEmpty) return false;
+    return _daftarPetak.any(
+      (PetakSawah p) =>
+          SubakLogic.normalisasiTeks(p.namaPetak) == target &&
+          (abaikanPetakId == null || p.id != abaikanPetakId),
+    );
+  }
 
   /// Mengecek apakah [urutan] sudah dipakai petak lain.
   /// Saat mode edit, isi [abaikanPetakId] dengan ID petak yang sedang diedit.
@@ -195,15 +248,61 @@ class SubakProvider extends ChangeNotifier {
     return maxUrutan + 1;
   }
 
-  Future<void> tambahPetak(PetakSawah petak) async {
-    if (isUrutanGiliranDipakai(petak.urutanGiliran)) {
+  PetakSawah _validasiDanNormalisasiPetak(
+    PetakSawah petak, {
+    int? abaikanPetakId,
+  }) {
+    final String petaniBersih = petak.namaPetani.trim();
+    final String namaPetakBersih = petak.namaPetak.trim();
+    final String blokBersih = petak.blokTempek.trim();
+    final String? catatanBersih = petak.catatan?.trim().isEmpty == true
+        ? null
+        : petak.catatan?.trim();
+
+    if (petaniBersih.isEmpty) {
+      throw ArgumentError('Nama petani wajib diisi');
+    }
+    if (namaPetakBersih.isEmpty) {
+      throw ArgumentError('Nama petak sawah wajib diisi');
+    }
+    if (blokBersih.isEmpty) {
+      throw ArgumentError('Blok atau tempek wajib diisi');
+    }
+    if (!petak.luasAre.isFinite ||
+        petak.luasAre <= 0 ||
+        petak.luasAre > SubakLogic.batasMaksimalLuasAre) {
+      throw ArgumentError('Luas sawah harus lebih dari 0 dan valid');
+    }
+    if (petak.urutanGiliran < 1 ||
+        petak.urutanGiliran > SubakLogic.batasMaksimalUrutan) {
+      throw ArgumentError('Nomor urut giliran minimal 1');
+    }
+    if (isNamaPetakDipakai(namaPetakBersih, abaikanPetakId: abaikanPetakId)) {
+      throw DuplicateNamaPetakException(namaPetakBersih);
+    }
+    if (isUrutanGiliranDipakai(
+      petak.urutanGiliran,
+      abaikanPetakId: abaikanPetakId,
+    )) {
       throw DuplicateUrutanException(petak.urutanGiliran);
     }
+
+    return petak.copyWith(
+      namaPetani: petaniBersih,
+      namaPetak: namaPetakBersih,
+      blokTempek: blokBersih,
+      catatan: catatanBersih,
+      clearCatatan: catatanBersih == null,
+    );
+  }
+
+  Future<void> tambahPetak(PetakSawah petak) async {
+    final PetakSawah bersih = _validasiDanNormalisasiPetak(petak);
     try {
       _errorMessage = null;
-      await _repository.insertPetak(petak);
+      await _repository.insertPetak(bersih);
       await loadAllData();
-    } on DuplicateUrutanException {
+    } on DuplicateDataException {
       rethrow;
     } catch (e) {
       _errorMessage = 'Gagal menambah petak sawah: $e';
@@ -213,14 +312,15 @@ class SubakProvider extends ChangeNotifier {
   }
 
   Future<void> ubahPetak(PetakSawah petak) async {
-    if (isUrutanGiliranDipakai(petak.urutanGiliran, abaikanPetakId: petak.id)) {
-      throw DuplicateUrutanException(petak.urutanGiliran);
-    }
+    final PetakSawah bersih = _validasiDanNormalisasiPetak(
+      petak,
+      abaikanPetakId: petak.id,
+    );
     try {
       _errorMessage = null;
-      await _repository.updatePetak(petak);
+      await _repository.updatePetak(bersih);
       await loadAllData();
-    } on DuplicateUrutanException {
+    } on DuplicateDataException {
       rethrow;
     } catch (e) {
       _errorMessage = 'Gagal mengubah petak sawah: $e';
@@ -243,7 +343,10 @@ class SubakProvider extends ChangeNotifier {
 
   // ==================== JADWAL GILIRAN ====================
 
-  Future<int> generateJadwalSiklus(DateTime waktuMulai) async {
+  Future<int> generateJadwalSiklus(
+    DateTime waktuMulai, {
+    String? kodeSiklus,
+  }) async {
     final int? musimId = _musimAktif?.id;
     if (musimId == null) return 0;
 
@@ -251,9 +354,21 @@ class SubakProvider extends ChangeNotifier {
       daftarPetak: _daftarPetak,
       musimTanamId: musimId,
       waktuMulai: waktuMulai,
+      kodeSiklus: kodeSiklus,
     );
 
     if (daftarSlot.isEmpty) return 0;
+
+    final String kodeFinal = daftarSlot.first.kodeSiklus;
+    final bool kodeDuplikat = await _repository.isKodeSiklusDipakaiMusimLain(
+      kodeFinal,
+      musimTanamId: musimId,
+    );
+    if (kodeDuplikat) {
+      throw DuplicateJadwalException(
+        'Kode siklus "$kodeFinal" sudah digunakan pada musim lain',
+      );
+    }
 
     try {
       _errorMessage = null;
@@ -261,6 +376,8 @@ class SubakProvider extends ChangeNotifier {
       _daftarJadwal = await _repository.getJadwalByMusim(musimId);
       notifyListeners();
       return _daftarJadwal.length;
+    } on DuplicateDataException {
+      rethrow;
     } catch (e) {
       _errorMessage = 'Gagal membuat jadwal siklus: $e';
       notifyListeners();
@@ -309,19 +426,38 @@ class SubakProvider extends ChangeNotifier {
 
   // ==================== TAGIHAN IURAN ====================
 
-  Future<int> generateTagihanMassal(DateTime tanggalJatuhTempo) async {
+  /// Mengecek apakah petak sudah memiliki tagihan pada musim tanam aktif.
+  bool isTagihanSudahAda(int petakId, {int? abaikanTagihanId}) {
     final int? musimId = _musimAktif?.id;
-    if (musimId == null) return 0;
+    if (musimId == null) return false;
+    return _daftarTagihan.any(
+      (TagihanIuran t) =>
+          t.musimTanamId == musimId &&
+          t.petakId == petakId &&
+          (abaikanTagihanId == null || t.id != abaikanTagihanId),
+    );
+  }
+
+  Future<({int dibuat, int dilewati})> generateTagihanMassal(
+    DateTime tanggalJatuhTempo,
+  ) async {
+    final int? musimId = _musimAktif?.id;
+    if (musimId == null) return (dibuat: 0, dilewati: 0);
 
     final Set<int> petakSudahDitagih = _daftarTagihan
         .map((t) => t.petakId)
         .toSet();
 
     int jumlahBaru = 0;
+    int jumlahDilewati = 0;
     try {
       _errorMessage = null;
       for (final PetakSawah petak in petakAktif) {
-        if (petak.id == null || petakSudahDitagih.contains(petak.id)) continue;
+        if (petak.id == null) continue;
+        if (petakSudahDitagih.contains(petak.id)) {
+          jumlahDilewati++;
+          continue;
+        }
         final int nominal = SubakLogic.hitungIuranPokok(petak.luasAre);
         await _repository.insertTagihan(
           TagihanIuran(
@@ -332,11 +468,12 @@ class SubakProvider extends ChangeNotifier {
             tanggalJatuhTempo: tanggalJatuhTempo,
           ),
         );
+        petakSudahDitagih.add(petak.id!);
         jumlahBaru++;
       }
       _daftarTagihan = await _repository.getTagihanByMusim(musimId);
       notifyListeners();
-      return jumlahBaru;
+      return (dibuat: jumlahBaru, dilewati: jumlahDilewati);
     } catch (e) {
       _errorMessage = 'Gagal membuat tagihan massal: $e';
       notifyListeners();
@@ -345,6 +482,9 @@ class SubakProvider extends ChangeNotifier {
   }
 
   Future<void> tambahTagihan(TagihanIuran tagihan) async {
+    if (isTagihanSudahAda(tagihan.petakId)) {
+      throw const DuplicateTagihanException();
+    }
     try {
       _errorMessage = null;
       await _repository.insertTagihan(tagihan);
@@ -353,6 +493,8 @@ class SubakProvider extends ChangeNotifier {
         _daftarTagihan = await _repository.getTagihanByMusim(musimId);
       }
       notifyListeners();
+    } on DuplicateDataException {
+      rethrow;
     } catch (e) {
       _errorMessage = 'Gagal menambah tagihan: $e';
       notifyListeners();
@@ -361,6 +503,9 @@ class SubakProvider extends ChangeNotifier {
   }
 
   Future<void> ubahTagihan(TagihanIuran tagihan) async {
+    if (isTagihanSudahAda(tagihan.petakId, abaikanTagihanId: tagihan.id)) {
+      throw const DuplicateTagihanException();
+    }
     try {
       _errorMessage = null;
       await _repository.updateTagihan(tagihan);
@@ -369,6 +514,8 @@ class SubakProvider extends ChangeNotifier {
         _daftarTagihan = await _repository.getTagihanByMusim(musimId);
       }
       notifyListeners();
+    } on DuplicateDataException {
+      rethrow;
     } catch (e) {
       _errorMessage = 'Gagal mengubah tagihan: $e';
       notifyListeners();
@@ -411,21 +558,28 @@ class SubakProvider extends ChangeNotifier {
     required DateTime tanggalPelanggaran,
     String? catatan,
   }) async {
+    if (_sedangCatatPelanggaran) return;
     final int? musimId = _musimAktif?.id;
     if (musimId == null) return;
 
-    final int pelanggaranKe = hitungPelanggaranBerikutnya(petakId);
-    final int nominalDenda = SubakLogic.hitungDendaPelanggaran(pelanggaranKe);
+    final String jenisBersih = jenisPelanggaran.trim();
+    if (jenisBersih.isEmpty) {
+      throw ArgumentError('Deskripsi pelanggaran wajib diisi');
+    }
 
+    _sedangCatatPelanggaran = true;
     try {
       _errorMessage = null;
+      final int pelanggaranKe = hitungPelanggaranBerikutnya(petakId);
+      final int nominalDenda = SubakLogic.hitungDendaPelanggaran(pelanggaranKe);
+
       await _repository.insertPelanggaran(
         PelanggaranAir(
           musimTanamId: musimId,
           petakId: petakId,
           pelanggaranKe: pelanggaranKe,
           nominalDenda: nominalDenda,
-          jenisPelanggaran: jenisPelanggaran.trim(),
+          jenisPelanggaran: jenisBersih,
           tanggalPelanggaran: tanggalPelanggaran,
           catatan: catatan?.trim().isEmpty == true ? null : catatan?.trim(),
         ),
@@ -436,6 +590,8 @@ class SubakProvider extends ChangeNotifier {
       _errorMessage = 'Gagal mencatat pelanggaran: $e';
       notifyListeners();
       rethrow;
+    } finally {
+      _sedangCatatPelanggaran = false;
     }
   }
 

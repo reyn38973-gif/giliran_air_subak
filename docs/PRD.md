@@ -121,15 +121,22 @@ class SubakLogic {
 
 ## 3. Skema Database SQLite (`giliran_air_subak.db`)
 
-- **Versi Skema:** `1`
+- **Versi Skema:** `3` (migrasi aman otomatis `v1 → v2 → v3` lewat `onUpgrade` yang merapikan data duplikat lama sebelum memasang `UNIQUE INDEX`)
 - **Konfigurasi Wajib:** `PRAGMA foreign_keys = ON;` pada `onConfigure`.
+- **Daftar `UNIQUE INDEX` Integritas Data:**
+  1. `idx_petak_sawah_urutan_unique` pada `petak_sawah(urutan_giliran)`
+  2. `idx_petak_sawah_nama_unique` pada `petak_sawah(LOWER(TRIM(nama_petak)))` *(sedangkan `nama_petani` tetap boleh duplikat)*
+  3. `idx_musim_tanam_nama_unique` pada `musim_tanam(LOWER(TRIM(nama_musim)))`
+  4. `idx_tagihan_iuran_musim_petak_unique` pada `tagihan_iuran(musim_tanam_id, petak_id)`
+  5. `idx_jadwal_giliran_siklus_petak_unique` pada `jadwal_giliran(LOWER(TRIM(kode_siklus)), petak_id)` dan `idx_jadwal_giliran_musim_petak_unique` pada `jadwal_giliran(musim_tanam_id, petak_id)`
+  6. `idx_pelanggaran_air_urutan_unique` pada `pelanggaran_air(musim_tanam_id, petak_id, pelanggaran_ke)` *(penomoran ulang otomatis `1..N` saat pelanggaran dihapus)*
 - **Seed Musim Default:** Saat database pertama kali dibuat (atau bila tabel `musim_tanam` kosong), secara otomatis tersedia 1 musim default `"MT I 2026 (Rendeng)"` berstatus aktif agar pengguna dapat langsung membuat petak, jadwal, iuran, dan pelanggaran tanpa hambatan, namun tetap bisa menambah/mengganti musim tanam kapan saja.
 
 ### 3.1 Tabel `musim_tanam`
 | Kolom | Tipe SQLite | Constraint / Default | Keterangan |
 | --- | --- | --- | --- |
 | `id` | `INTEGER` | `PRIMARY KEY AUTOINCREMENT` | ID unik musim tanam |
-| `nama_musim` | `TEXT` | `NOT NULL` | Nama musim (mis. `MT I 2026 (Rendeng)`) |
+| `nama_musim` | `TEXT` | `NOT NULL` (`UNIQUE` via `LOWER(TRIM)`) | Nama musim (unik, mis. `MT I 2026 (Rendeng)`) |
 | `tanggal_mulai` | `TEXT` | `NOT NULL` | Tanggal mulai musim (`YYYY-MM-DD`) |
 | `tanggal_selesai` | `TEXT` | `NULL` | Tanggal selesai musim (opsional) |
 | `is_aktif` | `INTEGER` | `NOT NULL DEFAULT 0` | `1` = musim aktif saat ini |
@@ -140,7 +147,7 @@ class SubakLogic {
 | --- | --- | --- | --- |
 | `id` | `INTEGER` | `PRIMARY KEY AUTOINCREMENT` | ID unik petak sawah |
 | `nama_petani` | `TEXT` | `NOT NULL` | Nama *krama subak* |
-| `nama_petak` | `TEXT` | `NOT NULL` | Nama/kode petak sawah |
+| `nama_petak` | `TEXT` | `NOT NULL` (`UNIQUE` via `LOWER(TRIM)`) | Nama/kode petak sawah (unik tidak peka huruf besar/kecil) |
 | `blok_tempek` | `TEXT` | `NOT NULL` | Wilayah saluran (*tempek*) |
 | `luas_are` | `REAL` | `NOT NULL CHECK(luas_are > 0)` | Luas sawah (are) |
 | `urutan_giliran` | `INTEGER` | `NOT NULL UNIQUE CHECK(urutan_giliran >= 1)` | Urutan hulu ke hilir (unik per petak) |

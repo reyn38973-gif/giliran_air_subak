@@ -22,6 +22,7 @@ class IuranPelanggaranScreen extends StatefulWidget {
 
 class _IuranPelanggaranScreenState extends State<IuranPelanggaranScreen> {
   _ModeTabIuran _mode = _ModeTabIuran.iuran;
+  bool _sedangMemproses = false;
 
   @override
   Widget build(BuildContext context) {
@@ -35,7 +36,9 @@ class _IuranPelanggaranScreenState extends State<IuranPelanggaranScreen> {
           if (_mode == _ModeTabIuran.iuran)
             IconButton(
               tooltip: 'Generate iuran semua petak aktif',
-              onPressed: () => _generateIuranMassal(context),
+              onPressed: _sedangMemproses
+                  ? null
+                  : () => _generateIuranMassal(context),
               icon: const Icon(Icons.playlist_add_check),
             ),
           IconButton(
@@ -100,6 +103,8 @@ class _IuranPelanggaranScreenState extends State<IuranPelanggaranScreen> {
                         Expanded(
                           child: Text(
                             'Musim: ${provider.musimAktif?.namaMusim ?? '-'}',
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
                             style: Theme.of(context).textTheme.labelLarge
                                 ?.copyWith(fontWeight: FontWeight.w600),
                           ),
@@ -222,12 +227,16 @@ class _IuranPelanggaranScreenState extends State<IuranPelanggaranScreen> {
                                 Text(
                                   petak?.namaPetak ??
                                       'Petak #${tagihan.petakId}',
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
                                   style: Theme.of(context).textTheme.titleMedium
                                       ?.copyWith(fontWeight: FontWeight.w600),
                                 ),
                                 Text(
                                   '${petak?.namaPetani ?? '-'} • '
                                   '${SubakFormatters.luasAre(tagihan.luasAre)}',
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
                                   style: Theme.of(context).textTheme.bodySmall,
                                 ),
                               ],
@@ -267,22 +276,9 @@ class _IuranPelanggaranScreenState extends State<IuranPelanggaranScreen> {
                         mainAxisAlignment: MainAxisAlignment.end,
                         children: [
                           TextButton.icon(
-                            onPressed: () async {
-                              await context
-                                  .read<SubakProvider>()
-                                  .toggleLunasTagihan(tagihan);
-                              if (context.mounted) {
-                                ScaffoldMessenger.of(context).showSnackBar(
-                                  SnackBar(
-                                    content: Text(
-                                      lunas
-                                          ? 'Status diubah ke Belum Lunas'
-                                          : 'Tagihan ditandai Lunas',
-                                    ),
-                                  ),
-                                );
-                              }
-                            },
+                            onPressed: _sedangMemproses
+                                ? null
+                                : () => _toggleTagihan(context, tagihan, lunas),
                             icon: Icon(
                               lunas ? Icons.undo : Icons.check_circle_outline,
                               size: 18,
@@ -422,11 +418,15 @@ class _IuranPelanggaranScreenState extends State<IuranPelanggaranScreen> {
                               children: [
                                 Text(
                                   petak?.namaPetak ?? 'Petak #${item.petakId}',
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
                                   style: Theme.of(context).textTheme.titleMedium
                                       ?.copyWith(fontWeight: FontWeight.w600),
                                 ),
                                 Text(
                                   petak?.namaPetani ?? '-',
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
                                   style: Theme.of(context).textTheme.bodySmall,
                                 ),
                               ],
@@ -455,22 +455,10 @@ class _IuranPelanggaranScreenState extends State<IuranPelanggaranScreen> {
                         mainAxisAlignment: MainAxisAlignment.end,
                         children: [
                           TextButton.icon(
-                            onPressed: () async {
-                              await context
-                                  .read<SubakProvider>()
-                                  .toggleLunasPelanggaran(item);
-                              if (context.mounted) {
-                                ScaffoldMessenger.of(context).showSnackBar(
-                                  SnackBar(
-                                    content: Text(
-                                      lunas
-                                          ? 'Denda diubah ke Belum Lunas'
-                                          : 'Denda ditandai Lunas',
-                                    ),
-                                  ),
-                                );
-                              }
-                            },
+                            onPressed: _sedangMemproses
+                                ? null
+                                : () =>
+                                      _togglePelanggaran(context, item, lunas),
                             icon: Icon(
                               lunas ? Icons.undo : Icons.check_circle_outline,
                               size: 18,
@@ -499,7 +487,66 @@ class _IuranPelanggaranScreenState extends State<IuranPelanggaranScreen> {
     );
   }
 
+  Future<void> _toggleTagihan(
+    BuildContext context,
+    TagihanIuran tagihan,
+    bool lunas,
+  ) async {
+    if (_sedangMemproses) return;
+    setState(() => _sedangMemproses = true);
+    try {
+      await context.read<SubakProvider>().toggleLunasTagihan(tagihan);
+      if (mounted && context.mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text(
+              lunas ? 'Status diubah ke Belum Lunas' : 'Tagihan ditandai Lunas',
+            ),
+          ),
+        );
+      }
+    } catch (e) {
+      if (mounted && context.mounted) {
+        ScaffoldMessenger.of(
+          context,
+        ).showSnackBar(SnackBar(content: Text('Gagal memperbarui status: $e')));
+      }
+    } finally {
+      if (mounted) setState(() => _sedangMemproses = false);
+    }
+  }
+
+  Future<void> _togglePelanggaran(
+    BuildContext context,
+    PelanggaranAir item,
+    bool lunas,
+  ) async {
+    if (_sedangMemproses) return;
+    setState(() => _sedangMemproses = true);
+    try {
+      await context.read<SubakProvider>().toggleLunasPelanggaran(item);
+      if (mounted && context.mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text(
+              lunas ? 'Denda diubah ke Belum Lunas' : 'Denda ditandai Lunas',
+            ),
+          ),
+        );
+      }
+    } catch (e) {
+      if (mounted && context.mounted) {
+        ScaffoldMessenger.of(
+          context,
+        ).showSnackBar(SnackBar(content: Text('Gagal memperbarui denda: $e')));
+      }
+    } finally {
+      if (mounted) setState(() => _sedangMemproses = false);
+    }
+  }
+
   Future<void> _generateIuranMassal(BuildContext context) async {
+    if (_sedangMemproses) return;
     final SubakProvider provider = context.read<SubakProvider>();
     if (provider.petakAktif.isEmpty) {
       ScaffoldMessenger.of(context).showSnackBar(
@@ -517,19 +564,34 @@ class _IuranPelanggaranScreenState extends State<IuranPelanggaranScreen> {
       lastDate: DateTime(2035),
       helpText: 'Pilih Tanggal Jatuh Tempo Iuran',
     );
-    if (jatuhTempo == null || !context.mounted) return;
+    if (jatuhTempo == null || !mounted || !context.mounted) return;
 
-    final int jumlahBaru = await provider.generateTagihanMassal(jatuhTempo);
-    if (context.mounted) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text(
-            jumlahBaru > 0
-                ? '$jumlahBaru tagihan iuran berhasil dibuat'
-                : 'Semua petak aktif sudah memiliki tagihan di musim ini',
-          ),
-        ),
-      );
+    setState(() => _sedangMemproses = true);
+    try {
+      final ({int dibuat, int dilewati}) hasil = await provider
+          .generateTagihanMassal(jatuhTempo);
+      if (mounted && context.mounted) {
+        final String pesan;
+        if (hasil.dibuat > 0 && hasil.dilewati > 0) {
+          pesan =
+              '${hasil.dibuat} tagihan dibuat, ${hasil.dilewati} dilewati (sudah ada)';
+        } else if (hasil.dibuat > 0) {
+          pesan = '${hasil.dibuat} tagihan iuran berhasil dibuat';
+        } else {
+          pesan =
+              'Semua ${hasil.dilewati} petak aktif sudah memiliki tagihan di musim ini';
+        }
+        ScaffoldMessenger.of(context)
+            .showSnackBar(SnackBar(content: Text(pesan)));
+      }
+    } catch (e) {
+      if (mounted && context.mounted) {
+        ScaffoldMessenger.of(
+          context,
+        ).showSnackBar(SnackBar(content: Text('Gagal generate tagihan: $e')));
+      }
+    } finally {
+      if (mounted) setState(() => _sedangMemproses = false);
     }
   }
 
@@ -537,6 +599,7 @@ class _IuranPelanggaranScreenState extends State<IuranPelanggaranScreen> {
     BuildContext context,
     TagihanIuran tagihan,
   ) async {
+    if (_sedangMemproses) return;
     final bool? setuju = await showDialog<bool>(
       context: context,
       builder: (BuildContext dialogContext) {
@@ -561,13 +624,25 @@ class _IuranPelanggaranScreenState extends State<IuranPelanggaranScreen> {
       },
     );
 
-    if (setuju == true && tagihan.id != null && context.mounted) {
+    if (setuju != true || tagihan.id == null || !mounted || !context.mounted) {
+      return;
+    }
+    setState(() => _sedangMemproses = true);
+    try {
       await context.read<SubakProvider>().hapusTagihan(tagihan.id!);
-      if (context.mounted) {
+      if (mounted && context.mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
           const SnackBar(content: Text('Tagihan iuran berhasil dihapus')),
         );
       }
+    } catch (e) {
+      if (mounted && context.mounted) {
+        ScaffoldMessenger.of(
+          context,
+        ).showSnackBar(SnackBar(content: Text('Gagal menghapus tagihan: $e')));
+      }
+    } finally {
+      if (mounted) setState(() => _sedangMemproses = false);
     }
   }
 
@@ -575,6 +650,7 @@ class _IuranPelanggaranScreenState extends State<IuranPelanggaranScreen> {
     BuildContext context,
     PelanggaranAir item,
   ) async {
+    if (_sedangMemproses) return;
     final bool? setuju = await showDialog<bool>(
       context: context,
       builder: (BuildContext dialogContext) {
@@ -582,7 +658,8 @@ class _IuranPelanggaranScreenState extends State<IuranPelanggaranScreen> {
           title: const Text('Hapus Catatan Pelanggaran?'),
           content: Text(
             'Pelanggaran ke-${item.pelanggaranKe} '
-            '(${SubakFormatters.rupiah(item.nominalDenda)}) akan dihapus.',
+            '(${SubakFormatters.rupiah(item.nominalDenda)}) akan dihapus '
+            'dan urutan pelanggaran tersisa akan disesuaikan otomatis.',
           ),
           actions: [
             TextButton(
@@ -602,13 +679,25 @@ class _IuranPelanggaranScreenState extends State<IuranPelanggaranScreen> {
       },
     );
 
-    if (setuju == true && item.id != null && context.mounted) {
+    if (setuju != true || item.id == null || !mounted || !context.mounted) {
+      return;
+    }
+    setState(() => _sedangMemproses = true);
+    try {
       await context.read<SubakProvider>().hapusPelanggaran(item.id!);
-      if (context.mounted) {
+      if (mounted && context.mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
           const SnackBar(content: Text('Catatan pelanggaran berhasil dihapus')),
         );
       }
+    } catch (e) {
+      if (mounted && context.mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text('Gagal menghapus pelanggaran: $e')),
+        );
+      }
+    } finally {
+      if (mounted) setState(() => _sedangMemproses = false);
     }
   }
 }
