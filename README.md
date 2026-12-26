@@ -100,6 +100,12 @@ Output APK: `build/app/outputs/flutter-apk/app-release.apk`
 
 ---
 
+## Unduh APK Release
+APK siap pasang (Android release build `v1.0.0`) dapat diunduh melalui GitHub Releases:
+- **Release v1.0.0 (`app-release.apk`):** https://github.com/reyn38973-gif/giliran_air_subak/releases/tag/v1.0.0
+
+---
+
 ## Screenshot Aplikasi
 
 | 1. Beranda (Dasbor Subak) | 2. Daftar Petak Sawah | 3. Jadwal Giliran 72 Jam |
