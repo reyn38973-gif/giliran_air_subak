@@ -5,38 +5,43 @@
 - **Mata Kuliah / Kelas:** `IF23P1903 — TI PAGI1`
 - **Lokasi Proyek:** `C:\Users\ASUS\projects\giliran_air_subak`
 - **Lingkungan:** Flutter `3.50.4`, Android SDK `36.0.0` *(cek ulang `flutter doctor` dilewati sesuai arahan user)*
-- **Stack:** Flutter (Dart 3) + `sqflite` + `path` + `provider` + `intl` + Material 3
+- **Stack:** Flutter (Dart 3) + `sqflite` + `path` + `provider` + `intl` + Material 3 (*Modern Organic Subak Theme*)
 - **Pembaruan Terakhir:** 2026-12-26
 
 ## Pelacak Tahap
 | Tahap | Kode | Status | Catatan |
 | --- | --- | --- | --- |
 | Tahap 0 — Cek Lingkungan | `env_check` | `skipped` | Dilewati sesuai arahan user (Flutter 3.50.4 & Android SDK 36.0.0 sudah siap) |
-| Tahap 1 — Intake (Brief) | `intake` | `done` | `docs/brief.md` diperbarui sesuai revisi Gerbang 1 |
-| Tahap 2 — Design (PRD & UI) | `design` | `done` | `docs/PRD.md` diperbarui (termasuk skema SQLite v3 & seluruh `UNIQUE INDEX`) |
-| Tahap 3 — Build (sqflite + Provider + 4 Layar) | `build` | `done` | 5 model immutable, `SubakLogic` Dart murni, `DatabaseHelper` (`sqflite` v3), `SubakProvider`, 4 layar utama + 3 form + bottom sheet Musim Tanam |
-| Tahap 4 — Test (Unit & Widget Test) | `test` | `done` | 13 unit test (`subak_logic_test.dart`) + 7 widget/provider test (`widget_test.dart`) selesai |
-| Tahap 5 — Fix & Verifikasi (Gerbang 2) | `fix` | `waiting_approval` | Audit menyeluruh 5 area (keunikan, validasi angka/trim, SQLite v3 + migrasi aman, renumber pelanggaran, anti-double-submit, overflow UI) selesai; `dart analyze --fatal-infos`, `flutter analyze` (0 issues), `flutter test` (20/20 passed). Menunggu konfirmasi user di **Gerbang 2** |
-| Tahap 6 — Dokumentasi & APK Release | `release` | `pending` | Menunggu konfirmasi Gerbang 2 & minimal 4 screenshot di `screenshots/` |
+| Tahap 1 — Intake (Brief) | `intake` | `done` | `docs/brief.md` selesai |
+| Tahap 2 — Design (PRD & UI) | `design` | `done` | `docs/PRD.md` selesai (skema SQLite v3, rumus, 4 layar, rencana uji) |
+| Tahap 3 — Build (sqflite + Provider + 4 Layar) | `build` | `done` | 5 model immutable, `SubakLogic` Dart murni, `DatabaseHelper` (`sqflite` v3), `SubakProvider`, 4 layar utama + 3 form + tema Modern Organic Subak |
+| Tahap 4 — Test (Unit & Widget Test) | `test` | `done` | 13 unit test (`subak_logic_test.dart`) + 7 widget/provider test (`widget_test.dart`) |
+| Tahap 5 — Fix & Verifikasi (Gerbang 2) | `fix` | `done` | Audit menyeluruh 5 area & redesign UI selesai, terverifikasi manual di emulator + 5 screenshot tersimpan |
+| Tahap 6 — Dokumentasi & APK Release | `release` | `done` | `README.md` lengkap (5 screenshot tertaut), `app-release.apk` terbangun & terverifikasi, commit akhir selesai |
 
-## Hasil Verifikasi Otomatis (Tahap 4 & 5 — Pasca Audit Menyeluruh)
-- `dart format lib test`: 23 file terformat rapi.
-- `dart analyze --fatal-infos lib test`: **No issues found!**
-- `flutter analyze`: **No issues found!**
-- `flutter test`: **20/20 tests passed!** (0 warning, 0 error)
-  - **13 unit test aturan bisnis (`test/subak_logic_test.dart`)**:
-    - Seluruh contoh wajib PDF (`40 / 35 / 25 are` → `28j 45m`, `25j 15m`, `18j`; `35 are` → `Rp52.500`; pelanggaran ke-1 `Rp50.000`, ke-2 `Rp100.000`, ke-3 `Rp200.000`; reset saat ganti musim).
-    - Kondisi ekstrem: 0 petak aktif, 1 petak aktif (72 jam penuh), 50 petak kecil (total tepat 4.320 mnt, semua >= 15 mnt), >288 petak & duplikat ID petak ditolak.
-    - Validasi `NaN`/`Infinity`, parsing angka koma & titik (`parseLuasAre`, `parseUrutanGiliran`), dan `urutkanUlangPelanggaran` saat pelanggaran di tengah dihapus.
-  - **7 widget & provider test (`test/widget_test.dart`)**:
-    - 4 tab navigasi, *empty state*, validasi form kosong, tambah petak 35 are (`Rp52.500`).
-    - Penolakan `urutan_giliran` duplikat + izin self-edit (Form & Provider).
-    - Penolakan `nama_petak` duplikat beda huruf besar/kecil & spasi + izin `nama_petani` sama + izin self-edit (Form & Provider).
-    - Penolakan duplikat nama musim tanam (Dialog & Provider) + proteksi hapus musim tunggal + perpindahan musim aktif otomatis.
-    - Penolakan duplikat tagihan iuran satuan + ringkasan dibuat/dilewati saat generate massal.
-    - Generate jadwal 0 petak aktif, penolakan duplikat `kode_siklus` lintas musim, renumbering pelanggaran saat hapus tengah, serta isolasi data lintas musim.
+## Ringkasan Akhir Proyek
+- **Fitur Selesai:**
+  - Manajemen **Musim Tanam** (tambah, pilih aktif, hapus aman dengan perpindahan otomatis, reset hitungan pelanggaran ke-1 saat ganti musim).
+  - **CRUD Petak Sawah** lengkap dengan validasi keunikan `nama_petak` (`LOWER(TRIM)`) dan `urutan_giliran`, serta pencarian & filter status.
+  - **Generator Jadwal Siklus 72 Jam** proporsional berpembulatan 15 menit (urut hulu ke hilir, status realisasi, reset siklus).
+  - **Iuran Air Proporsional** (`Rp15.000 / 10 are`) satuan & massal (cegah duplikat + info dibuat/dilewati) serta **Pelanggaran Air** denda progresif (`Rp50.000`, lalu 2× lipat per pelanggaran, penomoran ulang otomatis saat hapus tengah).
+  - **Tema Modern Organic Subak** (Material 3, offline-safe, 4 layar utama + 3 form + state *loading/empty/error*).
+- **Hasil Verifikasi Otomatis:**
+  - `dart format lib test`: 25 file rapi.
+  - `dart analyze --fatal-infos lib test` & `flutter analyze`: **No issues found! (0 error, 0 warning)**.
+  - `flutter test`: **20/20 tests passed!**
+- **Artefak APK Release:**
+  - Lokasi: `build/app/outputs/flutter-apk/app-release.apk`
+  - Ukuran: ~`49.4 MB`
+- **Screenshot (`screenshots/`):**
+  - `01_beranda.png`, `02_petak.png`, `03_jadwal.png`, `04-1_iuran_tagihan.png`, `04-2_iuran_Pelanggaran.png`
 
-## Checklist Gerbang 2 (Verifikasi Manual User)
-1. Jalankan `flutter run` di emulator/HP Android dari `C:\Users\ASUS\projects\giliran_air_subak` *(tidak wajib menghapus penyimpanan aplikasi karena migrasi SQLite v2 → v3 berjalan otomatis dan aman merapikan data lama)*.
-2. Verifikasi seluruh validasi duplikasi (`nama_petak`, `urutan_giliran`, `musim_tanam`, `tagihan_iuran`), *force close* persistensi SQLite, serta renumber denda saat hapus pelanggaran.
-3. Simpan minimal 4 screenshot aplikasi ke folder `screenshots/` lalu konfirmasi untuk lanjut ke Tahap 6 (`README.md` & `flutter build apk --release`).
+## File Kunci untuk Persiapan Demo *Live-Edit* & Tanya Jawab Kode
+1. **Aturan Bisnis & Konstanta *Live-Edit*:** `lib/services/subak_logic.dart`
+   - Ubah `durasiSiklusJam` (72), `intervalPembulatanMenit` (15), `tarifIuranPerSatuan` (15000), `satuanLuasIuranAre` (10.0), `dendaDasarPelanggaran` (50000), atau `pengaliDendaPelanggaran` (2), lalu verifikasi instan lewat `flutter test`.
+2. **Persistensi SQLite & Migrasi v3:** `lib/services/database_helper.dart` & `lib/services/subak_repository.dart`
+   - 5 tabel + `PRAGMA foreign_keys = ON` + `UNIQUE INDEX` + transaksi renumber pelanggaran.
+3. **State Management & Validasi Duplikasi:** `lib/providers/subak_provider.dart`
+   - `ChangeNotifier` dengan `isLoading`, `errorMessage`, `loadAllData()`, dan pengecekan keunikan `LOWER(TRIM)`.
+4. **Tema & 4 Layar Utama:** `lib/theme/subak_theme.dart`, `lib/main.dart`, `lib/screens/dashboard_screen.dart`, `lib/screens/petak_list_screen.dart`, `lib/screens/jadwal_screen.dart`, `lib/screens/iuran_pelanggaran_screen.dart`.
+5. **Pengujian Otomatis:** `test/subak_logic_test.dart` (13 unit test) & `test/widget_test.dart` (7 widget/provider test).
